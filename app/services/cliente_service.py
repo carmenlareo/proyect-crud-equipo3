@@ -1,0 +1,72 @@
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.modelos.cliente import Cliente
+from app.schemas.cliente import ClienteCreate, ClienteUpdate
+
+
+def crear_cliente(db: Session, datos: ClienteCreate) -> Cliente:
+    cliente = Cliente(
+        nombre=datos.nombre,
+        email=datos.email,
+        telefono=datos.telefono,
+        activo=datos.activo,
+    )
+    db.add(cliente)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ValueError("Ya existe un cliente con ese email o los datos incumplen restricciones")
+    db.refresh(cliente)
+    return cliente
+
+
+def listar_clientes(
+    db: Session,
+    skip: int = 0,
+    limit: int = 100,
+    solo_activos: bool = False,
+) -> list[Cliente]:
+    stmt = select(Cliente)
+    if solo_activos:
+        stmt = stmt.where(Cliente.activo.is_(True))
+    stmt = stmt.order_by(Cliente.id.asc()).offset(skip).limit(limit)
+    return list(db.scalars(stmt).all())
+
+
+def obtener_cliente(db: Session, cliente_id: int) -> Cliente | None:
+    return db.get(Cliente, cliente_id)
+
+
+def actualizar_cliente(
+    db: Session,
+    cliente_id: int,
+    datos: ClienteUpdate,
+) -> Cliente | None:
+    cliente = db.get(Cliente, cliente_id)
+    if cliente is None:
+        return None
+
+    cambios = datos.model_dump(exclude_unset=True)
+    for campo, valor in cambios.items():
+        setattr(cliente, campo, valor)
+
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise ValueError("Error de integridad al actualizar el cliente (posible email duplicado)")
+    db.refresh(cliente)
+    return cliente
+
+
+def desactivar_cliente(db: Session, cliente_id: int) -> Cliente | None:
+    cliente = db.get(Cliente, cliente_id)
+    if cliente is None:
+        return None
+    cliente.activo = False
+    db.commit()
+    db.refresh(cliente)
+    return cliente
