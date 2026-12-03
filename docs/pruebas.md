@@ -1,0 +1,132 @@
+
+# Pruebas (PostgreSQL aislado)
+
+## Objetivo
+
+Ejecutar los tests con una base PostgreSQL **aislada** llamada
+`zapateria_test`, sin modificar los datos de `zapateria_dev`.
+
+## Requisitos previos
+
+- PostgreSQL iniciado.
+- Entorno virtual de Python activado.
+- Dependencias del proyecto instaladas.
+- Variables de conexión configuradas en el archivo `.env`.
+- Usuario de PostgreSQL con permisos para crear y eliminar
+  la base de datos de pruebas.
+
+## Cómo ejecutar
+
+Desde la raíz del proyecto:
+
+```bash
+python -m pytest app/tests
+```
+
+## Funcionamiento del entorno de pruebas
+
+Las fixtures definidas en `app/tests/conftest.py` se encargan de:
+
+1. Crear una base de datos independiente llamada `zapateria_test`.
+2. Comprobar la base de datos a la que se establece la conexión.
+3. Cargar el esquema desde `database/001_esquema.sql`,
+   incluyendo el trigger de generación de SKU.
+4. Limpiar los datos antes de cada prueba, manteniendo el esquema.
+5. Sustituir la dependencia de conexión de FastAPI cuando
+   se utiliza TestClient.
+6. Restaurar las dependencias originales al finalizar cada
+   prueba que utiliza TestClient.
+7. Eliminar la base de datos de pruebas al finalizar la sesión.
+
+## Medidas de seguridad
+
+- La creación y eliminación de la base de datos solo se
+  permiten cuando su nombre es `zapateria_test`.
+- Antes de ejecutar TRUNCATE, se comprueba la base de datos
+  efectiva mediante `SELECT current_database()`.
+- Si la base de datos no es `zapateria_test`, se cancela
+  la operación mediante RuntimeError.
+- Las protecciones se comprueban mediante simulaciones,
+  sin ejecutar operaciones destructivas sobre `zapateria_dev`.
+- No es necesario modificar el archivo `.env` para ejecutar
+  las pruebas.
+
+## Pruebas implementadas
+
+| Prueba | Resultado |
+| --- | --- |
+| Conexión a zapateria_test | Correcto |
+| Existencia del trigger SKU | Correcto |
+| Generación automática del SKU | Correcto |
+| Limpieza de datos entre pruebas | Correcto |
+| Rechazo de precio negativo | Correcto |
+| Rechazo de stock negativo | Correcto |
+| Rechazo de talla no permitida | Correcto |
+| Rechazo de modelo sin código SKU | Correcto |
+| Protección contra eliminación de otra base de datos | Correcto |
+| Protección contra limpieza de otra base de datos | Correcto |
+| Sustitución de la dependencia mediante TestClient | Correcto |
+| Restauración de la dependencia original | Correcto |
+
+## Resultado de la ejecución
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests
+```
+
+Resultado obtenido:
+
+```text
+22 passed in 1.04s
+```
+
+- Pruebas de base de datos e infraestructura: 12.
+- Pruebas de logging: 10.
+- Total de pruebas superadas: 22.
+- Pruebas fallidas: 0.
+- Tiempo de ejecución: 1.04 segundos.
+
+## Alcance y consideraciones
+
+Las comprobaciones de aislamiento y restauración de
+dependencias se han realizado en el orden habitual de
+ejecución de las pruebas.
+
+El entorno está diseñado para ejecuciones secuenciales.
+No se ha comprobado la ejecución simultánea de varias
+sesiones de pruebas sobre la misma base de datos.
+
+La base `zapateria_test` es desechable y no debe utilizarse
+para almacenar información permanente.
+
+## Archivos relacionados
+
+- `app/tests/conftest.py`
+- `app/tests/test_database.py`
+- `app/tests/test_logger.py`
+- `database/001_esquema.sql`
+- `docs/pruebas.md`
+
+## Verificación de Swagger
+
+Se inició la aplicación mediante el comando:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Se comprobó el acceso a la documentación interactiva:
+
+http://127.0.0.1:8000/docs
+
+Resultado: Swagger carga correctamente y muestra los
+18 endpoints de Health, Clientes, Productos, Variantes
+y Pedidos, junto con sus esquemas.
+
+No ha sido necesario modificar Swagger, ya que esta
+tarea afecta exclusivamente a la infraestructura de pruebas.
+
+La revisión fue visual, sin ejecutar operaciones sobre
+la base de datos de desarrollo.
