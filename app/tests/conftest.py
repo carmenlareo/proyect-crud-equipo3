@@ -1,0 +1,218 @@
+# conftest.py
+import pytest
+from typing import Generator
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, sessionmaker
+from app.main import app as fastapi_app
+from app.config.config import get_db as get_db_prod
+from app.config.settings import settings
+
+
+# --- Configuración de DB de pruebas ---
+TEST_DB_NAME = "zapateria_test"
+
+
+def _build_test_database_url() -> str:
+    host = getattr(settings, "DB_HOST", None)
+    port = getattr(settings, "DB_PORT", None)
+    user = getattr(settings, "DB_USER", None)
+    password = getattr(settings, "DB_PASSWORD", None)
+
+    url_prefix = "postgresql://"
+    return f"{url_prefix}{user}:{password}@{host}:{port}/{TEST_DB_NAME}"
+
+
+TEST_DATABASE_URL = _build_test_database_url()
+
+
+def _create_engine_for_admin() -> "object":
+    """
+    Engine apuntando a la DB de administración (postgres)
+    para poder crear/drop la test DB.
+    """
+    host = getattr(settings, "DB_HOST", None)
+    port = getattr(settings, "DB_PORT", None)
+    user = getattr(settings, "DB_USER", None)
+    password = getattr(settings, "DB_PASSWORD", None)
+
+    url_prefix = "postgresql://"
+    admin_url = f"{url_prefix}{user}:{password}@{host}:{port}/postgres"
+    # pool_pre_ping para evitar connections muertas
+    return create_engine(admin_url, pool_pre_ping=True)
+
+
+
+def _ensure_test_db_exists() -> None:
+    if TEST_DB_NAME != "zapateria_test":
+        raise RuntimeError(
+            f"Creación cancelada: base de datos incorrecta ({TEST_DB_NAME})"
+        )
+
+    admin_engine = _create_engine_for_admin()
+
+    with admin_engine.connect() as conn:
+        conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+
+        exists = conn.execute(
+            text(
+                "SELECT 1 FROM pg_database WHERE datname = :dbname"
+            ),
+            {"dbname": TEST_DB_NAME},
+        ).scalar()
+
+        if not exists:
+            conn.execute(
+                text(f"CREATE DATABASE {TEST_DB_NAME}")
+            )  # noqa: S608
+
+
+
+def _drop_test_db_if_exists() -> None:
+    if TEST_DB_NAME != "zapateria_test":
+        raise RuntimeError(
+            f"Eliminación cancelada: base de datos incorrecta ({TEST_DB_NAME})"
+        )
+
+    admin_engine = _create_engine_for_admin()
+
+
+    with admin_engine.connect() as conn:
+        # IMPORTANTE: DROP DATABASE NO puede ir dentro de una transacción.
+        conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+
+        # Cortamos conexiones a la DB para poder borrarla.
+        conn.execute(
+            text(
+                """
+                SELECT pg_terminate_backend(pid)
+                FROM pg_stat_activity
+                WHERE datname = :dbname
+                  AND pid <> pg_backend_pid();
+                """
+            ),
+            {"dbname": TEST_DB_NAME},
+        )
+
+        # Ahora sí: DROP DATABASE en AUTOCOMMIT
+        conn.execute(text(f"DROP DATABASE IF EXISTS {TEST_DB_NAME}"))  # noqa: S608
+
+
+def _init_schema() -> None:
+    from pathlib import Path
+    schema_path = (
+        Path(__file__).resolve().parents[2]
+        / "database"
+        / "001_esquema.sql"
+    )
+
+    assert schema_path.exists(), f"No existe el archivo de esquema: {schema_path}"
+    schema_sql = schema_path.read_text(encoding="utf-8")
+
+    test_engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
+
+    with test_engine.begin() as conn:
+        conn.exec_driver_sql(schema_sql, execution_options={"no_parameters": True})
+
+
+def _reset_data_only() -> None:
+    """
+    Limpieza segura: borra contenidos manteniendo el esquema.
+    """
+    test_engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
+
+    with test_engine.begin() as conn:
+        current_db = conn.execute(
+            text("SELECT current_database()")
+        ).scalar()
+
+        if current_db != "zapateria_test":
+            raise RuntimeError(
+                f"Limpieza cancelada: base de datos incorrecta ({current_db})"
+            )
+
+        tables = conn.execute(
+            text(
+                """
+                SELECT tablename
+                FROM pg_catalog.pg_tables
+                WHERE schemaname = 'public';
+                """
+            )
+        ).fetchall()
+
+        table_names = [t[0] for t in tables]
+        if not table_names:
+            return
+
+        truncate_sql = (
+            "TRUNCATE " + ", ".join(table_names) + " RESTART IDENTITY CASCADE"
+        )
+        conn.execute(text(truncate_sql))
+
+
+def get_db_test() -> Generator[Session, None, None]:
+    """
+    Override del get_db usado por los routers.
+    """
+    test_engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
+
+    TestingSessionLocal = sessionmaker(
+        bind=test_engine,
+        autoflush=False,
+        autocommit=False,
+        expire_on_commit=False,
+        class_=Session,
+    )
+
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+@pytest.fixture(scope="session", autouse=True)
+def _setup_postgres_test_database() -> Generator[None, None, None]:
+    # 1) Recreate DB para partir limpio
+    _drop_test_db_if_exists()
+    _ensure_test_db_exists()
+
+    # 2) Verificamos que conectamos a la base correcta
+    test_engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
+    with test_engine.connect() as conn:
+        current_db = conn.execute(text("SELECT current_database()")).scalar()
+        assert (
+            current_db == TEST_DB_NAME
+        ), f"Conectado a {current_db} en vez de {TEST_DB_NAME}"
+
+    # 3) Cargar esquema (incluye trigger de SKU)
+    _init_schema()
+
+    yield
+
+    # 4) Limpieza final
+    _drop_test_db_if_exists()
+
+
+@pytest.fixture(autouse=True)
+def _reset_tables_between_tests() -> Generator[None, None, None]:
+    _reset_data_only()
+    yield
+
+
+
+@pytest.fixture
+def client() -> Generator[TestClient, None, None]:
+    # Guardar las dependencias originales.
+    original_overrides = fastapi_app.dependency_overrides.copy()
+
+    # Sustituir la conexión por la base de datos de pruebas.
+    fastapi_app.dependency_overrides[get_db_prod] = get_db_test
+
+    try:
+        with TestClient(fastapi_app) as c:
+            yield c
+    finally:
+        # Restaurar las dependencias originales.
+        fastapi_app.dependency_overrides.clear()
+        fastapi_app.dependency_overrides.update(original_overrides)
