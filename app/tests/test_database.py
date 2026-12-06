@@ -18,7 +18,7 @@ def _db_url_for_tests() -> str:
     port = getattr(settings, "DB_PORT")
     user = getattr(settings, "DB_USER")
     password = getattr(settings, "DB_PASSWORD")
-    return f"postgresql://{user}:{password}@{host}:{port}/{TEST_DB_NAME}"
+    return f"postgresql+psycopg://{user}:{password}@{host}:{port}/{TEST_DB_NAME}"
 
 
 def _engine_connect():
@@ -211,7 +211,7 @@ def test_variante_rejects_negative_stock():
 
         conn.rollback()
 
-        assert error.value.orig.pgcode == "23514"
+        assert error.value.orig.sqlstate == "23514"
 
 
 
@@ -261,7 +261,7 @@ def test_variante_rejects_invalid_size():
 
         conn.rollback()
 
-        assert error.value.orig.pgcode == "23514"
+        assert error.value.orig.sqlstate == "23514"
 
 
 
