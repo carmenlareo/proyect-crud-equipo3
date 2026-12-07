@@ -8,7 +8,17 @@ from app.services import variante_service
 router = APIRouter(prefix="/variantes", tags=["Variantes"])
 
 
-@router.post("/", response_model=VarianteOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/", response_model=VarianteOut, status_code=status.HTTP_201_CREATED,
+    summary="Crear variante con SKU automático",
+    description="Tallas 36–40, colores negro/blanco/rojo y stock entero no negativo. "
+                "No enviar sku: lo genera PostgreSQL. Stock omitido: 0.",
+    responses={
+        404: {"description": "Producto inexistente"},
+        409: {"description": "Variante o SKU duplicado"},
+        422: {"description": "Entrada inválida o campos adicionales, incluido SKU manual"},
+    },
+)
 def crear_variante(datos: VarianteCreate, db: Session = Depends(get_db)) -> VarianteOut:
     return variante_service.crear_variante(db, datos)
 

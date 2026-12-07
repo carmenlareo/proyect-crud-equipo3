@@ -7,10 +7,13 @@ ColorPermitido = Literal["negro", "blanco", "rojo"]
 
 
 class VarianteCreate(BaseModel):
+    # El SKU y el ID los genera PostgreSQL; no se aceptan en la petición.
+    model_config = ConfigDict(extra="forbid")
+
     producto_id: int = Field(..., gt=0)
     talla: TallaPermitida
     color: ColorPermitido
-    stock: int = Field(default=0, ge=0)
+    stock: int = Field(default=0, ge=0, strict=True)
     activo: bool = True
 
 
