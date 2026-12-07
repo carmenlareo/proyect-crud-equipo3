@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.utils.exceptions import ConflictoError, RecursoNoEncontradoError
 from app.modelos.cliente import Cliente
 from app.modelos.detalle_pedido import DetallePedido
 from app.modelos.pedido import Pedido
@@ -12,9 +13,9 @@ from app.schemas.pedido import PedidoCreate, PedidoUpdateEstado
 def crear_pedido(db: Session, datos: PedidoCreate) -> Pedido:
     cliente = db.get(Cliente, datos.cliente_id)
     if cliente is None:
-        raise LookupError("El cliente indicado no existe")
+        raise RecursoNoEncontradoError("El cliente indicado no existe")
     if not cliente.activo:
-        raise ValueError("El cliente está inactivo")
+        raise ConflictoError("El cliente está inactivo")
 
     try:
         pedido = Pedido(cliente_id=datos.cliente_id, estado="pendiente")
@@ -30,11 +31,11 @@ def crear_pedido(db: Session, datos: PedidoCreate) -> Pedido:
             )
             variante = db.scalar(stmt)
             if variante is None:
-                raise LookupError(f"La variante {item.variante_id} no existe")
+                raise RecursoNoEncontradoError(f"La variante {item.variante_id} no existe")
             if not variante.activo or not variante.producto.activo:
-                raise ValueError(f"La variante {variante.sku} o su producto no están activos")
+                raise ConflictoError(f"La variante {variante.sku} o su producto no están activos")
             if variante.stock < item.cantidad:
-                raise ValueError(
+                raise ConflictoError(
                     f"Stock insuficiente para {variante.sku}: disponible {variante.stock}, solicitado {item.cantidad}"
                 )
 
@@ -80,7 +81,7 @@ def obtener_pedido(db: Session, pedido_id: int) -> Pedido | None:
         .options(selectinload(Pedido.detalles))
         .where(Pedido.id == pedido_id)
     )
-    return db.scalar_one_or_none(stmt)
+    return db.execute(stmt).scalar_one_or_none()
 
 
 def cambiar_estado_pedido(

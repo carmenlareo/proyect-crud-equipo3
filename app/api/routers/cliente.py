@@ -15,10 +15,7 @@ router = APIRouter(prefix="/clientes", tags=["Clientes"])
     responses={409: {"description": "Ya existe un cliente con ese correo electrónico."}},
 )
 def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)) -> ClienteOut:
-    try:
-        return cliente_service.crear_cliente(db, datos)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    return cliente_service.crear_cliente(db, datos)
 
 
 @router.get("/", response_model=list[ClienteOut])
@@ -45,10 +42,7 @@ def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOu
 def actualizar_cliente(
     cliente_id: int, datos: ClienteUpdate, db: Session = Depends(get_db)
 ) -> ClienteOut:
-    try:
-        cliente = cliente_service.actualizar_cliente(db, cliente_id, datos)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    cliente = cliente_service.actualizar_cliente(db, cliente_id, datos)
 
     if cliente is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
