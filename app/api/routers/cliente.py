@@ -8,12 +8,17 @@ from app.services import cliente_service
 router = APIRouter(prefix="/clientes", tags=["Clientes"])
 
 
-@router.post("/", response_model=ClienteOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/", response_model=ClienteOut, status_code=status.HTTP_201_CREATED,
+    summary="Registrar cliente",
+    description="Registra un cliente con nombre y email válidos; el teléfono es opcional.",
+    responses={409: {"description": "Ya existe un cliente con ese correo electrónico."}},
+)
 def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)) -> ClienteOut:
     try:
         return cliente_service.crear_cliente(db, datos)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.get("/", response_model=list[ClienteOut])
