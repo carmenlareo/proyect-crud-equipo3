@@ -13,10 +13,9 @@ def crear_variante(db: Session, datos: VarianteCreate) -> Variante:
     if producto is None:
         raise RecursoNoEncontradoError("El producto indicado no existe")
 
-    # El trigger trg_sku_variante sobreescribirá sku en PostgreSQL antes de insertar
+    # Omitimos sku: PostgreSQL lo genera mediante trg_sku_variante.
     variante = Variante(
         producto_id=datos.producto_id,
-        sku="",
         talla=datos.talla,
         color=datos.color,
         stock=datos.stock,
