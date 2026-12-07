@@ -19,7 +19,7 @@ def crear_producto(db: Session, datos: ProductoCreate) -> Producto:
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise ValueError("No se pudo crear el producto por una restricción de base de datos")
+        raise
     db.refresh(producto)
     return producto
 
@@ -58,6 +58,6 @@ def actualizar_producto(
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise ValueError("No se pudo actualizar el producto por una restricción de base de datos")
+        raise
     db.refresh(producto)
     return producto

@@ -15,12 +15,7 @@ router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
 
 @router.post("/", response_model=PedidoOut, status_code=status.HTTP_201_CREATED)
 def crear_pedido(datos: PedidoCreate, db: Session = Depends(get_db)) -> PedidoOut:
-    try:
-        return pedido_service.crear_pedido(db, datos)
-    except LookupError as exc:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return pedido_service.crear_pedido(db, datos)
 
 
 @router.get("/", response_model=list[PedidoOut])
