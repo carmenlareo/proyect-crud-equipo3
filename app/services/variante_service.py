@@ -38,11 +38,14 @@ def listar_variantes(
     limit: int = 100,
     producto_id: int | None = None,
     solo_activas: bool = False,
+    activo: bool | None = None,
 ) -> list[Variante]:
     stmt = select(Variante)
     if producto_id is not None:
         stmt = stmt.where(Variante.producto_id == producto_id)
-    if solo_activas:
+    if activo is not None:
+        stmt = stmt.where(Variante.activo.is_(activo))
+    elif solo_activas:
         stmt = stmt.where(Variante.activo.is_(True))
     stmt = stmt.order_by(Variante.id.asc()).offset(skip).limit(limit)
     return list(db.scalars(stmt).all())
@@ -50,6 +53,10 @@ def listar_variantes(
 
 def obtener_variante(db: Session, variante_id: int) -> Variante | None:
     return db.get(Variante, variante_id)
+
+
+def obtener_variante_por_sku(db: Session, sku: str) -> Variante | None:
+    return db.scalar(select(Variante).where(Variante.sku == sku))
 
 
 def actualizar_variante(
