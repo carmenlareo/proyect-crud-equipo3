@@ -108,3 +108,51 @@ además los casos heredados de errores HTTP de #18.
 - `app/api/routers/variante.py`: contrato y documentación del endpoint.
 - `app/tests/test_variante_create.py`: validación y rechazos sin PostgreSQL.
 - `app/tests/test_variantes_postgres.py`: generación real y matriz de combinaciones.
+
+
+## Consultar, desactivar y reactivar (#35)
+
+| Petición | Resultado |
+|---|---|
+| `GET /variantes/{id}` | Una variante, activa o inactiva; 404 si no existe. |
+| `GET /variantes/sku/SOL-38-NEG` | Coincidencia exacta, sensible a mayúsculas; 404 si no existe. |
+| `GET /variantes/` | Todas, incluidas las inactivas. |
+| `GET /variantes/?activo=true` | Solo activas. |
+| `GET /variantes/?activo=false` | Solo inactivas. |
+| `PATCH /variantes/{id}` con `{"activo": false}` | Desactiva sin borrar. |
+| `PATCH /variantes/{id}` con `{"activo": true}` | Reactiva el mismo registro. |
+
+El listado sigue admitiendo `producto_id`, `skip` (desde 0) y `limit` (1–200).
+Orden estable por ID ascendente. Los filtros se combinan con AND y se aplican
+antes de paginar. Se conserva `solo_activas=true` por compatibilidad;
+combinarlo con `activo=false` devuelve 422 por contradicción. Una lista sin
+coincidencias devuelve 200 con `[]`. No cambia el formato de respuesta existente.
+
+Activar/desactivar cambia únicamente `activo`: conserva ID, producto, talla,
+color, SKU, stock y pedidos históricos. Repetir el mismo estado devuelve 200
+con ese estado. Una variante inactiva sigue siendo consultable por ID y SKU.
+No se añade DELETE ni se elimina ninguna venta. La disponibilidad para crear
+pedidos pertenece al contrato de pedidos, no a estas consultas.
+
+PATCH admite únicamente `activo` (booleano JSON real) y el campo `stock` ya
+existente (entero no negativo, sin coerción de texto/booleanos/decimales).
+Los omitidos se conservan. Se rechazan `null` explícitos y campos adicionales,
+incluida la identidad del zapato, con 422 antes de escribir. `{}` mantiene
+el registro y devuelve 200. Un ID inexistente con cuerpo válido devuelve 404.
+La reposición, el ajuste y su concurrencia se desarrollarán en #36; esta tarea
+no cambia el esquema SQL ni implementa todavía esas operaciones.
+
+### Pruebas de #35
+
+```bash
+.venv/Scripts/python.exe -m pytest --noconftest app/tests/test_variante_lifecycle.py -q
+RUN_HTTP_POSTGRES=1 .venv/Scripts/python.exe -m unittest app.tests.test_variante_lifecycle_postgres -v
+```
+
+El primer comando valida rechazos antes de acceder a la base y filtros
+contradictorios. El segundo utiliza el esquema temporal aislado descrito arriba:
+comprueba ID/SKU, inexistentes, filtros combinados, paginación, bajas y altas
+repetidas, identidad/stock e historial sin cambios y rechazo de mutaciones
+inválidas. Inserta una venta ficticia directamente en el esquema de pruebas
+para comprobar su conservación, sin depender de la creación HTTP de pedidos.
+Incluye también las siete pruebas heredadas de errores HTTP.
