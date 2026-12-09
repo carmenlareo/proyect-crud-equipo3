@@ -59,7 +59,7 @@ def crear_pedido(db: Session, datos: PedidoCreate) -> Pedido:
         .options(selectinload(Pedido.detalles))
         .where(Pedido.id == pedido.id)
     )
-    return db.scalar_one(stmt_pedido)
+    return db.execute(stmt_pedido).scalar_one()
 
 
 def listar_pedidos(
