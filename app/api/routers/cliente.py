@@ -55,7 +55,20 @@ def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOu
     return cliente
 
 
-@router.patch("/{cliente_id}", response_model=ClienteOut)
+@router.patch(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    summary="Actualizar o reactivar cliente",
+    description=(
+        'Actualiza los campos enviados. El correo se normaliza. '
+        'Para reactivar un cliente, envía {"activo": true}.'
+    ),
+    responses={
+        404: {"description": "Cliente no encontrado"},
+        409: {"description": "El correo ya está en uso"},
+        422: {"description": "Datos inválidos"},
+    },
+)
 def actualizar_cliente(
     cliente_id: int, datos: ClienteUpdate, db: Session = Depends(get_db)
 ) -> ClienteOut:
@@ -66,7 +79,16 @@ def actualizar_cliente(
     return cliente
 
 
-@router.delete("/{cliente_id}", response_model=ClienteOut)
+@router.delete(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    summary="Desactivar cliente",
+    description=(
+        "Desactiva el cliente sin borrar su registro ni sus pedidos. "
+        'Puede reactivarse mediante PATCH con {"activo": true}.'
+    ),
+    responses={404: {"description": "Cliente no encontrado"}},
+)
 def desactivar_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOut:
     cliente = cliente_service.desactivar_cliente(db, cliente_id)
     if cliente is None:

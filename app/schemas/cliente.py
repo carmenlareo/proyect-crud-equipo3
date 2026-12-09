@@ -41,6 +41,13 @@ class ClienteUpdate(BaseModel):
     telefono: str | None = Field(default=None, max_length=30)
     activo: bool | None = None
 
+    @field_validator("nombre", "email", "activo", mode="before")
+    @classmethod
+    def rechazar_nulos_explicitos(cls, valor):
+        if valor is None:
+            raise ValueError("El campo no puede ser null")
+        return valor
+
     @field_validator("nombre")
     @classmethod
     def validar_nombre(cls, v: str | None) -> str | None:
