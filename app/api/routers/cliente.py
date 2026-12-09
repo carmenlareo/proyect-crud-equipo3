@@ -1,6 +1,8 @@
+# app/api/routers/cliente.py
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import get_current_user, require_admin
 from app.config.config import get_db
 from app.schemas.cliente import ClienteCreate, ClienteOut, ClienteUpdate
 from app.services import cliente_service
@@ -8,15 +10,24 @@ from app.services import cliente_service
 router = APIRouter(prefix="/clientes", tags=["Clientes"])
 
 
-@router.post("/", response_model=ClienteOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=ClienteOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(get_current_user)],
+)
 def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)) -> ClienteOut:
     try:
         return cliente_service.crear_cliente(db, datos)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
-@router.get("/", response_model=list[ClienteOut])
+@router.get(
+    "/",
+    response_model=list[ClienteOut],
+    dependencies=[Depends(require_admin)],
+)
 def listar_clientes(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
@@ -28,7 +39,11 @@ def listar_clientes(
     )
 
 
-@router.get("/{cliente_id}", response_model=ClienteOut)
+@router.get(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    dependencies=[Depends(get_current_user)],
+)
 def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOut:
     cliente = cliente_service.obtener_cliente(db, cliente_id)
     if cliente is None:
@@ -36,23 +51,19 @@ def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOu
     return cliente
 
 
-@router.patch("/{cliente_id}", response_model=ClienteOut)
+@router.patch(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    dependencies=[Depends(get_current_user)],
+)
 def actualizar_cliente(
     cliente_id: int, datos: ClienteUpdate, db: Session = Depends(get_db)
 ) -> ClienteOut:
     try:
         cliente = cliente_service.actualizar_cliente(db, cliente_id, datos)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
-    if cliente is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
-    return cliente
-
-
-@router.delete("/{cliente_id}", response_model=ClienteOut)
-def desactivar_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOut:
-    cliente = cliente_service.desactivar_cliente(db, cliente_id)
     if cliente is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
     return cliente

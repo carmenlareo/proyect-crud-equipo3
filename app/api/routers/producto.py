@@ -1,6 +1,8 @@
+# app/api/routers/producto.py
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import require_admin
 from app.config.config import get_db
 from app.schemas.producto import ProductoCreate, ProductoOut, ProductoUpdate
 from app.services import producto_service
@@ -8,12 +10,17 @@ from app.services import producto_service
 router = APIRouter(prefix="/productos", tags=["Productos"])
 
 
-@router.post("/", response_model=ProductoOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/",
+    response_model=ProductoOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_admin)],
+)
 def crear_producto(datos: ProductoCreate, db: Session = Depends(get_db)) -> ProductoOut:
     try:
         return producto_service.crear_producto(db, datos)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
 @router.get("/", response_model=list[ProductoOut])
@@ -36,14 +43,18 @@ def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> Product
     return producto
 
 
-@router.patch("/{producto_id}", response_model=ProductoOut)
+@router.patch(
+    "/{producto_id}",
+    response_model=ProductoOut,
+    dependencies=[Depends(require_admin)],
+)
 def actualizar_producto(
     producto_id: int, datos: ProductoUpdate, db: Session = Depends(get_db)
 ) -> ProductoOut:
     try:
         producto = producto_service.actualizar_producto(db, producto_id, datos)
     except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
     if producto is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Producto no encontrado")
