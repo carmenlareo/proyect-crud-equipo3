@@ -1,0 +1,76 @@
+# Crear pedidos y descontar stock (#37)
+
+`POST /pedidos/` recibe un cliente y una lista no vacía de variantes y cantidades:
+
+```json
+{
+  "cliente_id": 1,
+  "detalles": [
+    {"variante_id": 1, "cantidad": 2},
+    {"variante_id": 2, "cantidad": 3}
+  ]
+}
+```
+
+Los IDs son ilustrativos. No enviar precio, subtotal, total ni estado: los
+determina el servidor. Se rechazan campos adicionales en pedido y detalles.
+IDs y cantidades son enteros JSON positivos, sin convertir texto, booleanos
+o decimales. Cada cantidad y su suma agrupada no superan 2147483647.
+
+Las variantes repetidas se agrupan sumando cantidades, en lugar de rechazarse.
+Se comprueba stock contra la suma. Las líneas se ordenan por ID de variante
+para tomar los bloqueos en el mismo orden incluso si dos clientes envían
+las variantes al revés. No cambia la identidad de las variantes.
+
+## Transacción y respuesta
+
+El cliente, las variantes y sus productos deben existir y estar activos.
+La operación bloquea las filas de variantes con SELECT FOR UPDATE y lee su
+stock actualizado. Si falta stock en cualquier línea, rechaza todo el pedido.
+Pedido, detalles y descuento se confirman juntos. Cualquier excepción provoca
+rollback. No se recrean tablas ni se añaden columnas de importes.
+
+La respuesta se valida después del flush, antes del commit: ya dispone de IDs,
+fecha y precios históricos. Solo se devuelve 201 si el commit termina bien.
+Se elimina la llamada incorrecta a Session.scalar_one que podía fallar después
+de guardar. El estado inicial es pendiente.
+
+Cada línea copia productos.precio en detalles_pedido.precio_unitario. El precio
+lo decide el servidor, no el consumidor. Se calculan con Decimal y dos decimales:
+
+- subtotal de línea = cantidad × precio_unitario histórico;
+- total = suma de subtotales.
+
+Los importes se serializan como cadenas decimales, por ejemplo "99.80".
+Cambiar después el precio del producto no altera los precios históricos.
+Estos campos calculados se incorporan a los schemas compartidos de respuesta;
+coordinar con #38 (consultas de pedidos), sin dar por terminada esa tarjeta.
+
+## Errores y reintentos
+
+- 404: cliente o variante inexistente.
+- 409: cliente/producto/variante inactivos o stock insuficiente.
+- 422: cuerpo inválido, cantidades fuera de rango o campos adicionales.
+- 500: error interno, gestionado centralmente sin detalles privados.
+
+No se implementa una clave de idempotencia ni reintentos automáticos. Repetir
+un POST que ya tuvo éxito crea otro pedido y vuelve a descontar stock. Si se
+pierde la respuesta, no reenviar a ciegas: comprobar primero el pedido registrado.
+Una respuesta 404/409/422 no se reintenta sin corregir la causa. Esta tarea no
+implementa completar/cancelar; corresponden a #39/#40 tras #38.
+
+## Pruebas aisladas
+
+```bash
+.venv/Scripts/python.exe -m pytest --noconftest -p no:cacheprovider app/tests/test_pedido_create.py app/tests/test_http_errors.py app/tests/test_logger.py -q
+RUN_HTTP_POSTGRES=1 .venv/Scripts/python.exe -m unittest app.tests.test_pedidos_creacion_postgres -q
+```
+
+Se utilizan esquemas temporales en zapateria_test y se borran solo esos esquemas.
+No se modifica zapateria_dev ni se carga la fixture general que recrea la base.
+No ejecutar simultáneamente con esa suite general.
+
+Se comprueban agrupación, varias líneas, importes históricos, rollback total,
+inactivos, límites, fallo de commit y reintentos. La prueba concurrente lanza
+dos pedidos con las mismas variantes en orden inverso: verifica que ambos
+esperan en PostgreSQL, luego uno confirma y el otro recibe 409, sin sobreventa.

@@ -7,29 +7,27 @@ from app.modelos.cliente import Cliente
 from app.modelos.detalle_pedido import DetallePedido
 from app.modelos.pedido import Pedido
 from app.modelos.variante import Variante
-from app.schemas.pedido import PedidoCreate, PedidoUpdateEstado
+from app.schemas.pedido import PedidoCreate, PedidoOut, PedidoUpdateEstado
 
 
-def crear_pedido(db: Session, datos: PedidoCreate) -> Pedido:
-    cliente = db.get(Cliente, datos.cliente_id)
-    if cliente is None:
-        raise RecursoNoEncontradoError("El cliente indicado no existe")
-    if not cliente.activo:
-        raise ConflictoError("El cliente está inactivo")
-
+def crear_pedido(db: Session, datos: PedidoCreate) -> PedidoOut:
     try:
-        pedido = Pedido(cliente_id=datos.cliente_id, estado="pendiente")
-        db.add(pedido)
-        db.flush()  # Obtiene pedido.id antes de insertar detalles
+        cliente = db.get(Cliente, datos.cliente_id)
+        if cliente is None:
+            raise RecursoNoEncontradoError("El cliente indicado no existe")
+        if not cliente.activo:
+            raise ConflictoError("El cliente está inactivo")
 
-        for item in datos.detalles:
-            stmt = (
+        lineas = []
+        # El schema agrupa las repetidas; ordenar también aquí fija el orden de bloqueo.
+        for item in sorted(datos.detalles, key=lambda detalle: detalle.variante_id):
+            variante = db.scalar(
                 select(Variante)
                 .options(selectinload(Variante.producto))
                 .where(Variante.id == item.variante_id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
-            variante = db.scalar(stmt)
             if variante is None:
                 raise RecursoNoEncontradoError(f"La variante {item.variante_id} no existe")
             if not variante.activo or not variante.producto.activo:
@@ -38,28 +36,25 @@ def crear_pedido(db: Session, datos: PedidoCreate) -> Pedido:
                 raise ConflictoError(
                     f"Stock insuficiente para {variante.sku}: disponible {variante.stock}, solicitado {item.cantidad}"
                 )
+            lineas.append((variante, item.cantidad))
 
-            variante.stock -= item.cantidad
-
-            detalle = DetallePedido(
-                pedido_id=pedido.id,
+        pedido = Pedido(cliente_id=cliente.id, estado="pendiente", detalles=[])
+        db.add(pedido)
+        for variante, cantidad in lineas:
+            variante.stock -= cantidad
+            pedido.detalles.append(DetallePedido(
                 variante_id=variante.id,
-                cantidad=item.cantidad,
+                cantidad=cantidad,
                 precio_unitario=variante.producto.precio,
-            )
-            db.add(detalle)
+            ))
 
+        db.flush()  # Obtiene IDs y fecha, sin confirmar todavía.
+        resultado = PedidoOut.model_validate(pedido)
         db.commit()
+        return resultado
     except Exception:
         db.rollback()
         raise
-
-    stmt_pedido = (
-        select(Pedido)
-        .options(selectinload(Pedido.detalles))
-        .where(Pedido.id == pedido.id)
-    )
-    return db.scalar_one(stmt_pedido)
 
 
 def listar_pedidos(
