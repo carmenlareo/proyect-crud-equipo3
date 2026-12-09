@@ -15,6 +15,9 @@ router = APIRouter(prefix="/clientes", tags=["Clientes"])
     response_model=ClienteOut,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(get_current_user)],
+    summary="Registrar cliente",
+    description="Registra un cliente con nombre y email válidos; el teléfono es opcional.",
+    responses={409: {"description": "Ya existe un cliente con ese correo electrónico."}},
 )
 def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)) -> ClienteOut:
     try:
@@ -27,6 +30,12 @@ def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)) -> Client
     "/",
     response_model=list[ClienteOut],
     dependencies=[Depends(require_admin)],
+    summary="Listar clientes",
+    description=(
+        "Devuelve clientes ordenados por ID ascendente. Incluye activos e "
+        "inactivos por defecto; usa solo_activos=true para filtrar los activos. "
+        "skip debe ser >= 0 y limit debe estar entre 1 y 200."
+    ),
 )
 def listar_clientes(
     skip: int = Query(default=0, ge=0),
@@ -43,11 +52,16 @@ def listar_clientes(
     "/{cliente_id}",
     response_model=ClienteOut,
     dependencies=[Depends(get_current_user)],
+    summary="Consultar cliente por ID",
+    responses={404: {"description": "Cliente no encontrado"}},
 )
 def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOut:
     cliente = cliente_service.obtener_cliente(db, cliente_id)
     if cliente is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Cliente no encontrado",
+        )
     return cliente
 
 
