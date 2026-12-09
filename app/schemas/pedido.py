@@ -1,7 +1,8 @@
 from datetime import datetime
+from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from app.schemas.detalle_pedido import DetallePedidoCreate, DetallePedidoOut
 
@@ -9,18 +10,26 @@ EstadoPedido = Literal["pendiente", "completado", "cancelado"]
 
 
 class PedidoCreate(BaseModel):
-    cliente_id: int = Field(..., gt=0)
+    model_config = ConfigDict(extra="forbid")
+
+    cliente_id: int = Field(..., gt=0, strict=True)
     detalles: list[DetallePedidoCreate] = Field(..., min_length=1)
 
     @field_validator("detalles")
     @classmethod
-    def validar_variantes_unicas(
-        cls, v: list[DetallePedidoCreate]
+    def agrupar_variantes(
+        cls, detalles: list[DetallePedidoCreate]
     ) -> list[DetallePedidoCreate]:
-        ids = [item.variante_id for item in v]
-        if len(ids) != len(set(ids)):
-            raise ValueError("No se puede repetir la misma variante en el pedido")
-        return v
+        cantidades: dict[int, int] = {}
+        for detalle in detalles:
+            cantidades[detalle.variante_id] = (
+                cantidades.get(detalle.variante_id, 0) + detalle.cantidad
+            )
+        # Validar también la suma y bloquear filas en un orden común a los pedidos.
+        return [
+            DetallePedidoCreate(variante_id=variante_id, cantidad=cantidades[variante_id])
+            for variante_id in sorted(cantidades)
+        ]
 
 
 class PedidoUpdateEstado(BaseModel):
@@ -34,4 +43,11 @@ class PedidoOut(BaseModel):
     cliente_id: int
     fecha_creacion: datetime
     estado: EstadoPedido
-    detalles: list[DetallePedidoOut] = []
+    detalles: list[DetallePedidoOut] = Field(default_factory=list)
+
+    @computed_field
+    @property
+    def total(self) -> Decimal:
+        return sum((detalle.subtotal for detalle in self.detalles), Decimal("0.00")).quantize(
+            Decimal("0.01")
+        )

@@ -18,7 +18,16 @@ def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)) -> Client
     return cliente_service.crear_cliente(db, datos)
 
 
-@router.get("/", response_model=list[ClienteOut])
+@router.get(
+    "/",
+    response_model=list[ClienteOut],
+    summary="Listar clientes",
+    description=(
+        "Devuelve clientes ordenados por ID ascendente. Incluye activos e "
+        "inactivos por defecto; usa solo_activos=true para filtrar los activos. "
+        "skip debe ser >= 0 y limit debe estar entre 1 y 200."
+    ),
+)
 def listar_clientes(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
@@ -30,15 +39,36 @@ def listar_clientes(
     )
 
 
-@router.get("/{cliente_id}", response_model=ClienteOut)
+@router.get(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    summary="Consultar cliente por ID",
+    responses={404: {"description": "Cliente no encontrado"}},
+)
 def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOut:
     cliente = cliente_service.obtener_cliente(db, cliente_id)
     if cliente is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Cliente no encontrado",
+        )
     return cliente
 
 
-@router.patch("/{cliente_id}", response_model=ClienteOut)
+@router.patch(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    summary="Actualizar o reactivar cliente",
+    description=(
+        'Actualiza los campos enviados. El correo se normaliza. '
+        'Para reactivar un cliente, envía {"activo": true}.'
+    ),
+    responses={
+        404: {"description": "Cliente no encontrado"},
+        409: {"description": "El correo ya está en uso"},
+        422: {"description": "Datos inválidos"},
+    },
+)
 def actualizar_cliente(
     cliente_id: int, datos: ClienteUpdate, db: Session = Depends(get_db)
 ) -> ClienteOut:
@@ -49,7 +79,16 @@ def actualizar_cliente(
     return cliente
 
 
-@router.delete("/{cliente_id}", response_model=ClienteOut)
+@router.delete(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    summary="Desactivar cliente",
+    description=(
+        "Desactiva el cliente sin borrar su registro ni sus pedidos. "
+        'Puede reactivarse mediante PATCH con {"activo": true}.'
+    ),
+    responses={404: {"description": "Cliente no encontrado"}},
+)
 def desactivar_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOut:
     cliente = cliente_service.desactivar_cliente(db, cliente_id)
     if cliente is None:

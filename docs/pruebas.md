@@ -101,6 +101,48 @@ sesiones de pruebas sobre la misma base de datos.
 La base `zapateria_test` es desechable y no debe utilizarse
 para almacenar información permanente.
 
+## Consultar y paginar clientes
+
+`GET /clientes/` devuelve los clientes en orden ascendente por ID.
+
+- `skip`: desplazamiento; por defecto `0`, mínimo `0`.
+- `limit`: tamaño de página; por defecto `100`, entre `1` y `200`.
+- `solo_activos`: por defecto `false`, incluye activos e inactivos. Con `true`, devuelve solo los activos.
+
+`GET /clientes/{cliente_id}` devuelve el cliente solicitado o `404` si no existe.
+
+Pruebas de esta tarea:
+
+```bash
+python -m pytest app/tests/test_clientes_consulta.py -q
+python -m pytest app/tests -q
+```
+
+Resultados comprobados:
+
+- `python -m pytest app/tests/test_clientes_consulta.py -q` — 7 passed in 3.20s.
+- `python -m pytest app/tests -q` — 85 passed, 28 skipped, 11 subtests passed in 12.82s.
+
+## Actualizar y desactivar clientes
+
+`PATCH /clientes/{cliente_id}` actualiza solo los campos enviados. Normaliza el correo y devuelve `404` si el cliente no existe, `409` si el correo ya pertenece a otro cliente y `422` si los datos no son válidos.
+
+`DELETE /clientes/{cliente_id}` desactiva al cliente marcándolo como inactivo; conserva su registro y sus pedidos. Para reactivarlo, usa `PATCH /clientes/{cliente_id}` con `{"activo": true}`. El filtro `solo_activos=true` lo excluye mientras está desactivado y vuelve a mostrarlo tras reactivarlo.
+
+Swagger documenta los códigos `404`, `409` y `422` del `PATCH`, y el `404` del `DELETE`.
+
+Pruebas ejecutadas:
+
+```bash
+python -m pytest app/tests/test_clientes.py -q
+python -m pytest app/tests -q
+```
+
+Resultados comprobados:
+
+- `python -m pytest app/tests/test_clientes.py -q` — 11 passed.
+- `python -m pytest app/tests -q` — 92 passed, 28 skipped, 11 subtests passed in 15.37s.
+
 ## Archivos relacionados
 
 - `app/tests/conftest.py`

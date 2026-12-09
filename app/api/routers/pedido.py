@@ -13,7 +13,16 @@ from app.services import pedido_service
 router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
 
 
-@router.post("/", response_model=PedidoOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/", response_model=PedidoOut, status_code=status.HTTP_201_CREATED,
+    summary="Crear pedido con descuento seguro de stock",
+    description="Cliente, producto y variantes deben estar activos. Agrupa variantes repetidas. "
+                "Toma precios del servidor y guarda pedido, líneas y stock en una transacción. "
+                "Devuelve subtotales y total históricos. No deduplica reintentos de la petición.",
+    responses={404: {"description": "Cliente o variante inexistente"},
+               409: {"description": "Registro inactivo o stock insuficiente"},
+               422: {"description": "Cantidades, identificadores o campos inválidos"}},
+)
 def crear_pedido(datos: PedidoCreate, db: Session = Depends(get_db)) -> PedidoOut:
     return pedido_service.crear_pedido(db, datos)
 
