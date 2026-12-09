@@ -32,8 +32,8 @@ rollback. No se recrean tablas ni se añaden columnas de importes.
 
 La respuesta se valida después del flush, antes del commit: ya dispone de IDs,
 fecha y precios históricos. Solo se devuelve 201 si el commit termina bien.
-Se elimina la llamada incorrecta a Session.scalar_one que podía fallar después
-de guardar. El estado inicial es pendiente.
+Se evita una consulta adicional después de confirmar: los datos de respuesta
+ya se han cargado y validado dentro de la transacción. El estado inicial es pendiente.
 
 Cada línea copia productos.precio en detalles_pedido.precio_unitario. El precio
 lo decide el servidor, no el consumidor. Se calculan con Decimal y dos decimales:
