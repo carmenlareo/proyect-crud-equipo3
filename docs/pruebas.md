@@ -101,6 +101,28 @@ sesiones de pruebas sobre la misma base de datos.
 La base `zapateria_test` es desechable y no debe utilizarse
 para almacenar información permanente.
 
+## Consultar y paginar clientes
+
+`GET /clientes/` devuelve los clientes en orden ascendente por ID.
+
+- `skip`: desplazamiento; por defecto `0`, mínimo `0`.
+- `limit`: tamaño de página; por defecto `100`, entre `1` y `200`.
+- `solo_activos`: por defecto `false`, incluye activos e inactivos. Con `true`, devuelve solo los activos.
+
+`GET /clientes/{cliente_id}` devuelve el cliente solicitado o `404` si no existe.
+
+Pruebas de esta tarea:
+
+```bash
+python -m pytest app/tests/test_clientes_consulta.py -q
+python -m pytest app/tests -q
+```
+
+Resultados comprobados:
+
+- `python -m pytest app/tests/test_clientes_consulta.py -q` — 7 passed in 3.20s.
+- `python -m pytest app/tests -q` — 85 passed, 28 skipped, 11 subtests passed in 12.82s.
+
 ## Archivos relacionados
 
 - `app/tests/conftest.py`
