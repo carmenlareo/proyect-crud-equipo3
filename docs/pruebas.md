@@ -248,3 +248,25 @@ Resultado obtenido:
 - Fecha: 9 de diciembre de 2026.
 
 Las 22 pruebas de registro de productos se superaron también durante la ejecución general. Las pruebas omitidas no se consideran verificadas en esta ejecución.
+
+### Verificación posterior a la integración con develop
+
+Tras incorporar los últimos cambios de `develop` a la rama `valentina`, se ejecutó nuevamente la suite general de pruebas.
+
+Comando ejecutado:
+
+`python -m pytest app/tests -v`
+
+Resultado obtenido:
+
+`155 passed, 57 skipped, 11 subtests passed in 3.14s`
+
+- Pruebas totales: 212.
+- Pruebas superadas: 155.
+- Pruebas omitidas: 57.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+- Tiempo de ejecución: 3.14 segundos.
+- Fecha: 9 de diciembre de 2026.
+
+La integración se realizó sin conflictos y no se detectaron fallos en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
