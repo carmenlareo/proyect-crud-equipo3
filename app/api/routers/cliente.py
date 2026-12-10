@@ -69,6 +69,16 @@ def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOu
     "/{cliente_id}",
     response_model=ClienteOut,
     dependencies=[Depends(get_current_user)],
+    summary="Actualizar o reactivar cliente",
+    description=(
+        "Actualiza los campos enviados. El correo se normaliza. "
+        'Para reactivar un cliente, envía {"activo": true}.'
+    ),
+    responses={
+        404: {"description": "Cliente no encontrado"},
+        409: {"description": "El correo ya está en uso"},
+        422: {"description": "Datos inválidos"},
+    },
 )
 def actualizar_cliente(
     cliente_id: int, datos: ClienteUpdate, db: Session = Depends(get_db)
@@ -78,6 +88,24 @@ def actualizar_cliente(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
+    if cliente is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
+    return cliente
+
+
+@router.delete(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    dependencies=[Depends(get_current_user)],
+    summary="Desactivar cliente",
+    description=(
+        "Desactiva el cliente sin borrar su historial. "
+        "Puede reactivarse mediante PATCH con {'activo': true}."
+    ),
+    responses={404: {"description": "Cliente no encontrado"}},
+)
+def desactivar_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOut:
+    cliente = cliente_service.desactivar_cliente(db, cliente_id)
     if cliente is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
     return cliente
