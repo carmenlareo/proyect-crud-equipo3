@@ -126,3 +126,55 @@ conservación de stock/historial, fallo de commit y dos peticiones concurrentes.
 La respuesta conserva también el cliente y la variante incorporados por #38.
 La dependencia de consultas está integrada; revisar y validar las transiciones
 de #39 antes de dar esta tarjeta por terminada.
+
+
+## Cancelar pedidos y devolver stock (#40)
+
+```http
+PATCH /pedidos/{pedido_id}/estado
+```
+
+```json
+{"estado": "cancelado"}
+```
+
+Solo un pedido pendiente puede pasar a cancelado. Se devuelve exactamente la
+cantidad de cada detalle a su variante. Repetir cancelado sobre cancelado devuelve
+200 sin volver a sumar. Un completado no puede cancelarse y un cancelado no
+puede reabrirse ni completarse: 409. Pedido inexistente: 404. Cuerpo inválido: 422.
+
+Se bloquea primero la fila del pedido y después sus variantes por ID ascendente.
+El segundo intento concurrente lee el estado confirmado y no repite la devolución.
+Los bloqueos de variante coordinan esta operación con reposiciones y pedidos.
+Estado y devoluciones se confirman juntos: ante error, rollback de TODO.
+
+El resultado no puede superar 2147483647 unidades; en tal caso devuelve 409 y
+mantiene pedido y existencias. Una variante ausente provoca conflicto y rollback,
+sin omitir silenciosamente esa devolución. La FK protege normalmente ese caso.
+
+Se conservan cliente, fecha, detalles, cantidades, precio histórico, subtotales
+y total. El precio actual del catálogo no se usa para recalcular la venta.
+La devolución se permite aunque cliente, producto o variante estén inactivos;
+no se reactivan sus registros.
+
+### Coordinación y pruebas
+
+Esta entrega se apoya en #39 y conserva la respuesta de #38 con cliente y
+variante. Completar y cancelar comparten el bloqueo de la fila del pedido y
+las reglas de estados terminales. Se verifica la compatibilidad entre ambas
+operaciones antes de integrar la cancelación.
+
+```bash
+python -m pytest --noconftest -p no:cacheprovider app/tests/test_pedidos_cancelar.py -q
+RUN_HTTP_POSTGRES=1 python -m unittest app.tests.test_pedidos_cancelar_postgres -q
+```
+
+Usar la configuración local únicamente mediante variables de entorno cuando
+se trabaje en la carpeta separada; no copiar ni publicar credenciales.
+Las pruebas usan esquemas temporales de zapateria_test y eliminan solo esos
+esquemas. No ejecutar con la suite general que recrea zapateria_test.
+
+Casos: varias líneas, repetición, inactivos, precio histórico, transición inválida,
+límites, rollback tras fallo de commit, dos cancelaciones del mismo pedido,
+cancelaciones de pedidos distintos con la misma variante y cancelación junto
+a reposición. Se comprueba que las peticiones concurrentes esperan en PostgreSQL.

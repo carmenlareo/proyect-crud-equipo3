@@ -7,6 +7,7 @@ from app.modelos.detalle_pedido import DetallePedido
 from app.modelos.pedido import Pedido
 from app.modelos.variante import Variante
 from app.schemas.pedido import PedidoCreate, PedidoOut, PedidoUpdateEstado
+from app.schemas.variante import MAX_STOCK
 
 
 def crear_pedido(db: Session, datos: PedidoCreate) -> PedidoOut:
@@ -103,7 +104,7 @@ def cambiar_estado_pedido(
                 raise ConflictoError("Solo se puede cambiar el estado de un pedido pendiente")
 
             if nuevo_estado == "cancelado":
-                # Mantener la devolución existente; sus casos completos pertenecen a #40.
+                # Pedido y variantes permanecen bloqueados hasta confirmar toda la devolución.
                 for detalle in sorted(pedido.detalles, key=lambda linea: linea.variante_id):
                     variante = db.scalar(
                         select(Variante)
@@ -111,8 +112,12 @@ def cambiar_estado_pedido(
                         .with_for_update()
                         .execution_options(populate_existing=True)
                     )
-                    if variante is not None:
-                        variante.stock += detalle.cantidad
+                    if variante is None:
+                        raise ConflictoError("No se puede devolver stock: falta una variante del pedido")
+                    nuevo_stock = variante.stock + detalle.cantidad
+                    if nuevo_stock > MAX_STOCK:
+                        raise ConflictoError("La devolución supera el máximo de stock permitido")
+                    variante.stock = nuevo_stock
             pedido.estado = nuevo_estado
 
         db.flush()
