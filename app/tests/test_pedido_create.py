@@ -56,8 +56,23 @@ def test_grouped_quantity_cannot_overflow_integer():
 
 
 def test_subtotal_uses_decimal_and_two_decimal_places():
-    from app.schemas.detalle_pedido import DetallePedidoOut
-    line = DetallePedidoOut(id=1, pedido_id=1, variante_id=1, cantidad=3,
-                           precio_unitario=Decimal('19.99'))
-    assert line.subtotal == Decimal('59.97')
-    assert line.model_dump(mode='json')['subtotal'] == '59.97'
+    from app.schemas.detalle_pedido import DetallePedidoOut, VariantePedidoOut
+
+    variante = VariantePedidoOut(
+        id=1,
+        producto="Zapatilla Sol",
+        sku="SOL-38-NEG",
+        talla="38",
+        color="negro",
+    )
+    line = DetallePedidoOut(
+        id=1,
+        pedido_id=1,
+        variante_id=1,
+        variante=variante,
+        cantidad=3,
+        precio_unitario=Decimal("19.99"),
+    )
+
+    assert line.subtotal == Decimal("59.97")
+    assert line.model_dump(mode="json")["subtotal"] == "59.97"
