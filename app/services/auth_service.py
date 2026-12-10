@@ -63,7 +63,8 @@ def decode_access_token(token: str) -> dict[str, Any] | None:
 
 def authenticate_user(db: Session, email: str, password: str) -> Usuario | None:
     """Valida email, estado activo y contraseña; devuelve el Usuario o None."""
-    user = db.query(Usuario).filter(Usuario.email == email).first()
+    email_limpio = email.strip().lower()
+    user = db.query(Usuario).filter(Usuario.email == email_limpio).first()
     if user is None or not user.activo:
         return None
     if not verify_password(password, user.password_hash):
