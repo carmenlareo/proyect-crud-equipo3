@@ -1,5 +1,4 @@
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.utils.exceptions import ConflictoError, RecursoNoEncontradoError
@@ -84,34 +83,42 @@ def cambiar_estado_pedido(
     db: Session,
     pedido_id: int,
     datos: PedidoUpdateEstado,
-) -> Pedido | None:
-    pedido = obtener_pedido(db, pedido_id)
-    if pedido is None:
-        return None
+) -> PedidoOut | None:
+    try:
+        # Compartir el bloqueo con los demás cambios de estado evita que una
+        # cancelación concurrente reabra o modifique un pedido ya completado.
+        pedido = db.scalar(
+            select(Pedido)
+            .options(selectinload(Pedido.detalles))
+            .where(Pedido.id == pedido_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if pedido is None:
+            return None
 
-    nuevo_estado = datos.estado
-    if pedido.estado == nuevo_estado:
-        return pedido
+        nuevo_estado = datos.estado
+        if pedido.estado != nuevo_estado:
+            if pedido.estado != "pendiente":
+                raise ConflictoError("Solo se puede cambiar el estado de un pedido pendiente")
 
-    # Si se cancela un pedido que no estaba cancelado, devolvemos el stock
-    if nuevo_estado == "cancelado" and pedido.estado != "cancelado":
-        try:
-            for detalle in pedido.detalles:
-                variante = db.scalar(
-                    select(Variante)
-                    .where(Variante.id == detalle.variante_id)
-                    .with_for_update()
-                )
-                if variante is not None:
-                    variante.stock += detalle.cantidad
+            if nuevo_estado == "cancelado":
+                # Mantener la devolución existente; sus casos completos pertenecen a #40.
+                for detalle in sorted(pedido.detalles, key=lambda linea: linea.variante_id):
+                    variante = db.scalar(
+                        select(Variante)
+                        .where(Variante.id == detalle.variante_id)
+                        .with_for_update()
+                        .execution_options(populate_existing=True)
+                    )
+                    if variante is not None:
+                        variante.stock += detalle.cantidad
             pedido.estado = nuevo_estado
-            db.commit()
-        except IntegrityError:
-            db.rollback()
-            raise
-    else:
-        pedido.estado = nuevo_estado
-        db.commit()
 
-    db.refresh(pedido)
-    return pedido
+        db.flush()
+        resultado = PedidoOut.model_validate(pedido)
+        db.commit()  # Libera el bloqueo, también si se repite el mismo estado.
+        return resultado
+    except Exception:
+        db.rollback()
+        raise

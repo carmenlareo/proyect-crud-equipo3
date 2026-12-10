@@ -74,3 +74,55 @@ Se comprueban agrupación, varias líneas, importes históricos, rollback total,
 inactivos, límites, fallo de commit y reintentos. La prueba concurrente lanza
 dos pedidos con las mismas variantes en orden inverso: verifica que ambos
 esperan en PostgreSQL, luego uno confirma y el otro recibe 409, sin sobreventa.
+
+
+## Completar pedidos pendientes (#39)
+
+```http
+PATCH /pedidos/{pedido_id}/estado
+```
+
+```json
+{"estado": "completado"}
+```
+
+| Estado actual | Estado solicitado | Resultado |
+|---|---|---|
+| pendiente | completado | 200; cambia solo estado. |
+| completado | completado | 200; repetición sin efectos adicionales. |
+| cancelado | completado | 409; no se modifica. |
+| completado | pendiente o cancelado | 409; no se modifica. |
+| cancelado | pendiente | 409; no se reabre. |
+
+Un ID inexistente con cuerpo válido devuelve 404. Estados ajenos al enum,
+null y campos adicionales devuelven 422. Se mantiene la repetición del estado
+actual como operación sin efectos, incluida la petición pendiente sobre pendiente.
+
+Completar conserva el stock ya descontado al crear, las líneas, la fecha,
+el cliente y los importes históricos. No exige que el catálogo o el cliente
+sigan activos: se completa un pedido existente, no se crea otra venta.
+
+El servicio bloquea la fila del pedido con FOR UPDATE y lee su estado actualizado.
+Todos los cambios del endpoint comparten ese bloqueo, incluida la devolución
+de stock que ya existía para cancelar, para evitar que una cancelación cambie
+un pedido que acaba de completarse. Los estados terminales no se reabren.
+Las pruebas completas y los límites de devolución de stock corresponden a #40.
+
+Se prepara la respuesta dentro de la transacción y se confirma antes de devolver
+éxito; cualquier excepción provoca rollback. No se modifican tablas ni triggers.
+
+### Pruebas y dependencia
+
+```bash
+.venv/Scripts/python.exe -m pytest --noconftest -p no:cacheprovider app/tests/test_pedido_estado.py -q
+RUN_HTTP_POSTGRES=1 .venv/Scripts/python.exe -m unittest app.tests.test_pedidos_completar_postgres -q
+```
+
+Las pruebas PostgreSQL utilizan exclusivamente esquemas temporales de zapateria_test.
+No modifican zapateria_dev ni recrean la base. No ejecutar junto a la suite general
+que elimina zapateria_test. Verifican estado, repetición, transiciones inválidas,
+conservación de stock/historial, fallo de commit y dos peticiones concurrentes.
+
+La respuesta conserva también el cliente y la variante incorporados por #38.
+La dependencia de consultas está integrada; revisar y validar las transiciones
+de #39 antes de dar esta tarjeta por terminada.
