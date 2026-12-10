@@ -36,11 +36,19 @@ class PedidoUpdateEstado(BaseModel):
     estado: EstadoPedido
 
 
+class ClientePedidoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
+
+
 class PedidoOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     cliente_id: int
+    cliente: ClientePedidoOut
     fecha_creacion: datetime
     estado: EstadoPedido
     detalles: list[DetallePedidoOut] = Field(default_factory=list)

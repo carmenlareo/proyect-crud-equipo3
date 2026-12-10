@@ -270,3 +270,17 @@ Resultado obtenido:
 - Fecha: 9 de diciembre de 2026.
 
 La integración se realizó sin conflictos y no se detectaron fallos en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
+
+## Consulta de pedidos e importes
+
+`GET /pedidos/` devuelve los pedidos con el cliente, los detalles y el importe total. Si no hay pedidos, devuelve una lista vacía.
+
+`GET /pedidos/{pedido_id}` devuelve el pedido solicitado o `404` si no existe. Cada detalle incluye la variante y el precio unitario histórico. El subtotal se calcula con ese precio y la cantidad; el total es la suma de los subtotales. Los importes se expresan con dos decimales.
+
+Se comprobó que cambiar el precio actual del producto después de crear el pedido no modifica los importes históricos del pedido.
+
+Prueba ejecutada:
+
+```text
+python -m pytest app/tests/test_pedidos.py -q
+3 passed
