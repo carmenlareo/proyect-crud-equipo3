@@ -184,3 +184,89 @@ Pruebas, ejecutadas sobre `zapateria_test`:
 
 - `python -m pytest app/tests/test_clientes.py -q` — 4 pruebas aprobadas.
 - `python -m pytest app/tests -q` — 26 pruebas aprobadas, comprobado el 6 de diciembre de 2026.
+
+## Registro de modelos de calzado (tarea 11, issue #31)
+
+El endpoint `POST /productos/` permite registrar modelos de calzado y devuelve `201 Created`.
+
+El nombre y el precio son obligatorios. El precio debe ser positivo y admite hasta dos decimales. La marca y la descripción son opcionales. El producto está activo por defecto.
+
+El catálogo inicial incluye Zapatilla Sol, Zapato Terra y Bota Luna.
+
+### Limitación del mapa de SKU
+
+El registro de productos no restringe los nombres al catálogo inicial. Sin embargo, el trigger de generación de SKU únicamente contempla los prefijos SOL, TERRA y LUNA.
+
+Para crear variantes de modelos adicionales, será necesario ampliar el mapa de SKU del trigger en PostgreSQL.
+
+### Pruebas realizadas
+
+Las pruebas se ejecutaron sobre `zapateria_test`, sin modificar los datos de `zapateria_dev`.
+
+Comando ejecutado:
+
+`python -m pytest app/tests/test_productos.py -v`
+
+Resultado obtenido:
+
+`22 passed in 1.21s`
+
+- Pruebas superadas: 22.
+- Pruebas fallidas: 0.
+- Fecha: 9 de diciembre de 2026.
+
+Se comprobó el registro válido, los campos opcionales, las validaciones, el catálogo inicial, la normalización del nombre y la persistencia en PostgreSQL.
+
+### Verificación de Swagger
+
+Se actualizó la descripción del endpoint de registro de productos, incluyendo la limitación del mapa de SKU.
+
+Comando utilizado:
+
+`python -m uvicorn app.main:app --reload`
+
+Se verificó visualmente la documentación en http://127.0.0.1:8000/docs, sin ejecutar operaciones sobre la base de datos de desarrollo.
+
+### Verificación de integración con el proyecto
+
+Se ejecutó la suite general de pruebas para comprobar la compatibilidad de los cambios con las funcionalidades existentes.
+
+Comando ejecutado:
+
+`python -m pytest app/tests -v`
+
+Resultado obtenido:
+
+`100 passed, 28 skipped, 11 subtests passed in 2.08s`
+
+- Pruebas recopiladas: 128.
+- Pruebas superadas: 100.
+- Pruebas omitidas: 28.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+- Tiempo de ejecución: 2.08 segundos.
+- Fecha: 9 de diciembre de 2026.
+
+Las 22 pruebas de registro de productos se superaron también durante la ejecución general. Las pruebas omitidas no se consideran verificadas en esta ejecución.
+
+### Verificación posterior a la integración con develop
+
+Tras incorporar los últimos cambios de `develop` a la rama `valentina`, se ejecutó nuevamente la suite general de pruebas.
+
+Comando ejecutado:
+
+`python -m pytest app/tests -v`
+
+Resultado obtenido:
+
+`155 passed, 57 skipped, 11 subtests passed in 3.14s`
+
+- Pruebas totales: 212.
+- Pruebas superadas: 155.
+- Pruebas omitidas: 57.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+- Tiempo de ejecución: 3.14 segundos.
+- Fecha: 9 de diciembre de 2026.
+
+La integración se realizó sin conflictos y no se detectaron fallos en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
