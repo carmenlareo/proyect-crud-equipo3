@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Tabla usuarios · Script incremental PostgreSQL</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --paper: #ffffff;
+      --ink: #172b42;
+      --muted: #526579;
+      --line: #d7e1eb;
+      --header: #102c3e;
+      --accent: #087f73;
+      --accent-soft: #eef7f5;
+      --badge-bg: #e7eef5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.6 system-ui, -apple-system, Arial, sans-serif;
+    }
+    header {
+      background: var(--header);
+      color: #fff;
+      padding: 40px 24px;
+      border-bottom: 5px solid #16a692;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #91ded2;
+      font-weight: 700;
+    }
+    h1 {
+      margin: 10px 0 8px;
+      font-size: clamp(28px, 4vw, 40px);
+      line-height: 1.15;
+    }
+    header p {
+      margin: 0;
+      color: #d0e1ec;
+      max-width: 780px;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+    .pills span {
+      border: 1px solid #466070;
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 13px;
+    }
+    main {
+      padding: 24px 24px 56px;
+    }
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+    .muted {
+      color: var(--muted);
+      margin: 0 0 16px;
+    }
+    .entity-box {
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      max-width: 560px;
+      background: #fff;
+    }
+    .entity-head {
+      background: #475569;
+      color: #fff;
+      padding: 14px 18px;
+    }
+    .entity-head strong {
+      font-size: 20px;
+      display: block;
+    }
+    .entity-head span {
+      font-size: 13px;
+      color: #e2e8f0;
+    }
+    .entity-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 18px;
+      border-bottom: 1px solid #e5ecf2;
+      font-size: 14px;
+    }
+    .entity-row:nth-child(even) {
+      background: #f8fafc;
+    }
+    .entity-row:last-child {
+      border-bottom: 0;
+    }
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--badge-bg);
+      color: #334155;
+      padding: 2px 6px;
+      border-radius: 5px;
+      margin-right: 6px;
+    }
+    .dtype {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .table-wrap {
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+      text-align: left;
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #e5ecf2;
+      vertical-align: top;
+    }
+    th {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    code {
+      font-size: 0.92em;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+    }
+    .notes {
+      background: var(--accent-soft);
+      border-left: 4px solid var(--accent);
+      padding: 14px 18px;
+      border-radius: 0 10px 10px 0;
+    }
+    .notes ul {
+      margin: 6px 0 0;
+      padding-left: 20px;
+    }
+    .notes li {
+      margin-bottom: 6px;
+    }
+    .index-box {
+      background: #f8fafc;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="eyebrow">PostgreSQL · Script Incremental</div>
+      <h1>Tabla <code>usuarios</code></h1>
+      <p>Cuentas de acceso al sistema añadidas de forma incremental, conservando intactos clientes, catálogo (productos y variantes) y pedidos.</p>
+      <div class="pills">
+        <span>PostgreSQL</span>
+        <span>Entidad independiente</span>
+        <span>Sin relación con clientes</span>
+        <span>1 índice compuesto</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h2>01 · Estructura visual de la tabla</h2>
+      <p class="muted">Cada fila muestra su clave/restricción principal, el nombre de columna y su tipo en PostgreSQL.</p>
+      <div class="entity-box">
+        <div class="entity-head">
+          <strong>usuarios</strong>
+          <span>Cuentas de acceso al sistema · Sin FK hacia clientes</span>
+        </div>
+        <div class="entity-row">
+          <div><span class="tag">PK</span><code>id</code></div>
+          <span class="dtype">BIGINT · IDENTITY</span>
+        </div>
+        <div class="entity-row">
+          <div><span class="tag">UK</span><code>email</code></div>
+          <span class="dtype">VARCHAR(254) · NOT NULL</span>
+        </div>
+        <div class="entity-row">
+          <div><span class="tag">·</span><code>nombre</code></div>
+          <span class="dtype">VARCHAR(120) · NOT NULL</span>
+        </div>
+        <div class="entity-row">
+          <div><span class="tag">·</span><code>password_hash</code></div>
+          <span class="dtype">VARCHAR(255) · NOT NULL</span>
+        </div>
+        <div class="entity-row">
+          <div><span class="tag">·</span><code>rol</code></div>
+          <span class="dtype">VARCHAR(20) · DEFAULT 'usuario'</span>
+        </div>
+        <div class="entity-row">
+          <div><span class="tag">·</span><code>activo</code></div>
+          <span class="dtype">BOOLEAN · DEFAULT TRUE</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>02 · Columnas y reglas de validación en SQL</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Columna</th>
+              <th>Tipo y nulabilidad</th>
+              <th>Reglas (<code>CHECK</code> / <code>UNIQUE</code> / <code>DEFAULT</code>)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>id</code></td>
+              <td><code>BIGINT</code> · <code>NOT NULL</code></td>
+              <td><code>GENERATED ALWAYS AS IDENTITY PRIMARY KEY</code> (autogenerado por PostgreSQL).</td>
+            </tr>
+            <tr>
+              <td><code>email</code></td>
+              <td><code>VARCHAR(254)</code> · <code>NOT NULL</code></td>
+              <td><code>UNIQUE</code> y <code>CHECK (email = lower(btrim(email)) AND email &lt;&gt; '')</code>: obliga a guardar el email en minúsculas, sin espacios exteriores y no vacío.</td>
+            </tr>
+            <tr>
+              <td><code>nombre</code></td>
+              <td><code>VARCHAR(120)</code> · <code>NOT NULL</code></td>
+              <td><code>CHECK (btrim(nombre) &lt;&gt; '')</code>: impide nombres vacíos o formados solo por espacios.</td>
+            </tr>
+            <tr>
+              <td><code>password_hash</code></td>
+              <td><code>VARCHAR(255)</code> · <code>NOT NULL</code></td>
+              <td><code>CHECK (btrim(password_hash) &lt;&gt; '')</code>: almacena el hash de la contraseña (nunca texto plano vacío).</td>
+            </tr>
+            <tr>
+              <td><code>rol</code></td>
+              <td><code>VARCHAR(20)</code> · <code>NOT NULL</code></td>
+              <td><code>DEFAULT 'usuario'</code> y <code>CHECK (rol IN ('usuario', 'admin'))</code>: solo permite esos dos roles.</td>
+            </tr>
+            <tr>
+              <td><code>activo</code></td>
+              <td><code>BOOLEAN</code> · <code>NOT NULL</code></td>
+              <td><code>DEFAULT TRUE</code>: permite activar o desactivar la cuenta.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>03 · Índice y notas de seguridad</h2>
+      <div class="index-box" style="margin-bottom: 16px;">
+        <strong>Índice creado:</strong> <code>ix_usuarios_rol_activo</code> sobre <code>usuarios(rol, activo)</code> (con <code>CREATE INDEX IF NOT EXISTS</code>).
+      </div>
+      <div class="notes">
+        <strong>Qué recordar en este script incremental:</strong>
+        <ul>
+          <li>Se ejecuta dentro de una transacción (<code>BEGIN; ... COMMIT;</code>) con <code>CREATE TABLE IF NOT EXISTS</code>.</li>
+          <li>No modifica ni borra <code>clientes</code>, <code>productos</code>, <code>variantes</code> ni <code>pedidos</code>.</li>
+          <li>No inserta contraseñas fijas: el alta inicial debe hacerse de forma segura.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
