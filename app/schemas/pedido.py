@@ -33,6 +33,8 @@ class PedidoCreate(BaseModel):
 
 
 class PedidoUpdateEstado(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     estado: EstadoPedido
 
 
