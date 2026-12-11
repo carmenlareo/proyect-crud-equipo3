@@ -86,11 +86,12 @@ def obtener_pedido(pedido_id: int, db: Session = Depends(get_db)) -> PedidoOut:
 @router.patch(
     "/{pedido_id}/estado", response_model=PedidoOut,
     summary="Cambiar el estado de un pedido pendiente",
-    description='Enviar {"estado": "completado"} para completar. No vuelve a descontar stock. '
+    description='Enviar {"estado": "cancelado"} para cancelar y devolver todas las unidades una vez. '
                 "Repetir el estado actual devuelve 200 sin repetir efectos. "
-                "No se permite cambiar un estado terminal por otro ni reabrir el pedido.",
+                "No se permite cambiar un estado terminal por otro ni reabrir el pedido. "
+                "Completar conserva el stock ya descontado.",
     responses={404: {"description": "Pedido inexistente"},
-               409: {"description": "Transición de estado no permitida"},
+               409: {"description": "Transición inválida o devolución fuera del límite"},
                422: {"description": "Estado inválido o campos adicionales"}},
 )
 def cambiar_estado_pedido(
