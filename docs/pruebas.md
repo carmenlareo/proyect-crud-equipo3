@@ -308,3 +308,19 @@ Pruebas ejecutadas:
 - `python -m pytest app/tests -q` — 160 passed, 57 skipped, 11 subtests passed in 26.34s.
 
 Se comprobó en Swagger que `GET /pedidos/` muestra los seis parámetros y el esquema `{items, total, skip, limit}`.
+
+
+## Exportar pedidos a CSV (issue #44)
+
+`GET /pedidos/exportar` descarga todos los pedidos que coinciden con los filtros de cliente, estado y fechas. La exportación ignora `skip` y `limit`, por lo que incluye todas las coincidencias filtradas.
+
+El CSV contiene las columnas `id`, `fecha_creacion`, `cliente`, `estado` y `total`. Se genera en UTF-8 con BOM, con tipo HTTP `text/csv; charset=utf-8` y nombre de descarga `pedidos.csv`. Si no hay coincidencias, devuelve el archivo con la cabecera y sin filas. Los parámetros inválidos devuelven `422`.
+
+La escritura escapa los valores CSV y antepone una comilla simple a los nombres de cliente que podrían interpretarse como fórmulas en una hoja de cálculo.
+
+Pruebas ejecutadas sobre `zapateria_test`:
+
+- `python -m pytest app/tests/test_pedidos.py -q` — 8 passed.
+- `python -m pytest app/tests -q` — 181 passed, 87 skipped, 11 subtests passed in 30.00s.
+
+Se verificó en Swagger que `GET /pedidos/exportar` muestra los cuatro filtros, documenta las respuestas `200` y `422`, y no expone parámetros de paginación.
