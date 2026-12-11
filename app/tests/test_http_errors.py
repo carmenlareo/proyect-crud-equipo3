@@ -10,8 +10,32 @@ from fastapi import Depends, FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.dependencies import get_current_user
 from app.config.config import get_db
+from app.modelos.usuario import Usuario
 from app.utils.exceptions import ConflictoError, registrar_exception_handlers
+
+
+def _admin_user() -> Usuario:
+    return Usuario(
+        id=1,
+        email="admin@test.com",
+        nombre="Admin Test",
+        password_hash="hashed_password",
+        rol="admin",
+        activo=True,
+    )
+
+
+def _regular_user() -> Usuario:
+    return Usuario(
+        id=2,
+        email="usuario@test.com",
+        nombre="Usuario Test",
+        password_hash="hashed_password",
+        rol="usuario",
+        activo=True,
+    )
 
 
 class SessionCleanupTests(unittest.TestCase):
@@ -100,8 +124,6 @@ class ErrorResponseTests(unittest.TestCase):
         log.assert_not_called()
 
 
-
-
 class ApiErrorContractTests(unittest.TestCase):
     def setUp(self):
         from app.main import app
@@ -110,13 +132,23 @@ class ApiErrorContractTests(unittest.TestCase):
         self.session = Mock()
         self.session.get.return_value = None
         self.session.execute.return_value.scalar_one_or_none.return_value = None
+        self.admin = _admin_user()
         self.app.dependency_overrides[get_db] = lambda: self.session
+        self.app.dependency_overrides[get_current_user] = lambda: self.admin
         self.client = TestClient(app, raise_server_exceptions=False)
 
     def tearDown(self):
         self.client.close()
         self.app.dependency_overrides.clear()
         self.app.dependency_overrides.update(self.saved)
+
+    def test_regular_user_cannot_create_producto(self):
+        regular = _regular_user()
+        self.app.dependency_overrides[get_current_user] = lambda: regular
+        response = self.client.post('/productos/', json={'nombre': 'Modelo', 'precio': 10})
+        self.assertEqual(response.status_code, 403)
+        self.session.add.assert_not_called()
+        self.session.commit.assert_not_called()
 
     def test_missing_resources_return_404(self):
         for resource in ('clientes','productos','variantes','pedidos'):

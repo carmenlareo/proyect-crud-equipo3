@@ -1,13 +1,15 @@
-# conftest.py
-import pytest
+from pathlib import Path
 from typing import Generator
+
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
-from app.main import app as fastapi_app
+
 from app.config.config import get_db as get_db_prod
 from app.config.settings import settings
-
+from app.main import app as fastapi_app
+from app.api.dependencies import get_session
 
 # --- Configuración de DB de pruebas ---
 TEST_DB_NAME = "zapateria_test"
@@ -26,7 +28,7 @@ def _build_test_database_url() -> str:
 TEST_DATABASE_URL = _build_test_database_url()
 
 
-def _create_engine_for_admin() -> "object":
+def _create_engine_for_admin():
     """
     Engine apuntando a la DB de administración (postgres)
     para poder crear/drop la test DB.
@@ -38,9 +40,7 @@ def _create_engine_for_admin() -> "object":
 
     url_prefix = "postgresql+psycopg://"
     admin_url = f"{url_prefix}{user}:{password}@{host}:{port}/postgres"
-    # pool_pre_ping para evitar connections muertas
     return create_engine(admin_url, pool_pre_ping=True)
-
 
 
 def _ensure_test_db_exists() -> None:
@@ -55,17 +55,12 @@ def _ensure_test_db_exists() -> None:
         conn = conn.execution_options(isolation_level="AUTOCOMMIT")
 
         exists = conn.execute(
-            text(
-                "SELECT 1 FROM pg_database WHERE datname = :dbname"
-            ),
+            text("SELECT 1 FROM pg_database WHERE datname = :dbname"),
             {"dbname": TEST_DB_NAME},
         ).scalar()
 
         if not exists:
-            conn.execute(
-                text(f"CREATE DATABASE {TEST_DB_NAME}")
-            )  # noqa: S608
-
+            conn.execute(text(f"CREATE DATABASE {TEST_DB_NAME}"))  # noqa: S608
 
 
 def _drop_test_db_if_exists() -> None:
@@ -75,7 +70,6 @@ def _drop_test_db_if_exists() -> None:
         )
 
     admin_engine = _create_engine_for_admin()
-
 
     with admin_engine.connect() as conn:
         # IMPORTANTE: DROP DATABASE NO puede ir dentro de una transacción.
@@ -99,20 +93,21 @@ def _drop_test_db_if_exists() -> None:
 
 
 def _init_schema() -> None:
-    from pathlib import Path
-    schema_path = (
-        Path(__file__).resolve().parents[2]
-        / "database"
-        / "001_esquema.sql"
-    )
+    db_dir = Path(__file__).resolve().parents[2] / "database"
+    sql_files = [
+        db_dir / "001_esquema.sql",
+        db_dir / "004_usuarios.sql",
+    ]
 
-    assert schema_path.exists(), f"No existe el archivo de esquema: {schema_path}"
-    schema_sql = schema_path.read_text(encoding="utf-8")
+    for sql_path in sql_files:
+        assert sql_path.exists(), f"No existe el archivo SQL: {sql_path}"
 
     test_engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
 
     with test_engine.begin() as conn:
-        conn.exec_driver_sql(schema_sql, execution_options={"no_parameters": True})
+        for sql_path in sql_files:
+            schema_sql = sql_path.read_text(encoding="utf-8")
+            conn.exec_driver_sql(schema_sql, execution_options={"no_parameters": True})
 
 
 def _reset_data_only() -> None:
@@ -122,9 +117,7 @@ def _reset_data_only() -> None:
     test_engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
 
     with test_engine.begin() as conn:
-        current_db = conn.execute(
-            text("SELECT current_database()")
-        ).scalar()
+        current_db = conn.execute(text("SELECT current_database()")).scalar()
 
         if current_db != "zapateria_test":
             raise RuntimeError(
@@ -171,6 +164,7 @@ def get_db_test() -> Generator[Session, None, None]:
     finally:
         db.close()
 
+
 @pytest.fixture(scope="session", autouse=True)
 def _setup_postgres_test_database() -> Generator[None, None, None]:
     # 1) Recreate DB para partir limpio
@@ -185,7 +179,7 @@ def _setup_postgres_test_database() -> Generator[None, None, None]:
             current_db == TEST_DB_NAME
         ), f"Conectado a {current_db} en vez de {TEST_DB_NAME}"
 
-    # 3) Cargar esquema (incluye trigger de SKU)
+    # 3) Cargar esquema base y migración de usuarios
     _init_schema()
 
     yield
@@ -200,7 +194,6 @@ def _reset_tables_between_tests() -> Generator[None, None, None]:
     yield
 
 
-
 @pytest.fixture
 def client() -> Generator[TestClient, None, None]:
     # Guardar las dependencias originales.
@@ -208,6 +201,7 @@ def client() -> Generator[TestClient, None, None]:
 
     # Sustituir la conexión por la base de datos de pruebas.
     fastapi_app.dependency_overrides[get_db_prod] = get_db_test
+    fastapi_app.dependency_overrides[get_session] = get_db_test
 
     try:
         with TestClient(fastapi_app) as c:
