@@ -87,6 +87,7 @@ def test_alta_inicial_admin_es_idempotente_y_permite_login(client: TestClient):
         data={"username": email_raw, "password": password},
     )
 
+
     assert login_resp.status_code == 200
     token_data = login_resp.json()
     assert "access_token" in token_data
