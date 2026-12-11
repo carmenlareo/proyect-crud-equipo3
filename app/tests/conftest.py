@@ -19,7 +19,7 @@ def _build_test_database_url() -> str:
     user = getattr(settings, "DB_USER", None)
     password = getattr(settings, "DB_PASSWORD", None)
 
-    url_prefix = "postgresql://"
+    url_prefix = "postgresql+psycopg://"
     return f"{url_prefix}{user}:{password}@{host}:{port}/{TEST_DB_NAME}"
 
 
@@ -36,7 +36,7 @@ def _create_engine_for_admin() -> "object":
     user = getattr(settings, "DB_USER", None)
     password = getattr(settings, "DB_PASSWORD", None)
 
-    url_prefix = "postgresql://"
+    url_prefix = "postgresql+psycopg://"
     admin_url = f"{url_prefix}{user}:{password}@{host}:{port}/postgres"
     # pool_pre_ping para evitar connections muertas
     return create_engine(admin_url, pool_pre_ping=True)

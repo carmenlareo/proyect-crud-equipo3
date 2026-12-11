@@ -1,6 +1,6 @@
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import BigInteger, Boolean, FetchedValue, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.config.config import Base
@@ -22,7 +22,10 @@ class Variante(Base):
         ForeignKey("productos.id", ondelete="RESTRICT"),
         nullable=False,
     )
-    sku: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    # El trigger de PostgreSQL genera el valor durante el INSERT.
+    sku: Mapped[str] = mapped_column(
+        String(64), unique=True, nullable=False, server_default=FetchedValue()
+    )
     talla: Mapped[str] = mapped_column(String(10), nullable=False)
     color: Mapped[str] = mapped_column(String(50), nullable=False)
     stock: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

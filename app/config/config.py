@@ -14,7 +14,9 @@ engine = create_engine(
     pool_pre_ping=True,
     pool_size=5,
     max_overflow=10,
-    echo=settings.DEBUG,
+    # No registrar parámetros privados aunque DEBUG esté activo.
+    echo=False,
+    hide_parameters=True,
 )
 
 SessionLocal = sessionmaker(
@@ -30,6 +32,9 @@ def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
 

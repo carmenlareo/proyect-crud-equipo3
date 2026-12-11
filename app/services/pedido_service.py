@@ -1,77 +1,108 @@
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
+from app.utils.exceptions import ConflictoError, RecursoNoEncontradoError
 from app.modelos.cliente import Cliente
 from app.modelos.detalle_pedido import DetallePedido
 from app.modelos.pedido import Pedido
 from app.modelos.variante import Variante
-from app.schemas.pedido import PedidoCreate, PedidoUpdateEstado
+from app.schemas.pedido import (
+    PedidoCreate,
+    PedidoOut,
+    PedidoPagina,
+    PedidoUpdateEstado,
+)
 
 
-def crear_pedido(db: Session, datos: PedidoCreate) -> Pedido:
-    cliente = db.get(Cliente, datos.cliente_id)
-    if cliente is None:
-        raise LookupError("El cliente indicado no existe")
-    if not cliente.activo:
-        raise ValueError("El cliente está inactivo")
-
+def crear_pedido(db: Session, datos: PedidoCreate) -> PedidoOut:
     try:
-        pedido = Pedido(cliente_id=datos.cliente_id, estado="pendiente")
-        db.add(pedido)
-        db.flush()  # Obtiene pedido.id antes de insertar detalles
+        cliente = db.get(Cliente, datos.cliente_id)
+        if cliente is None:
+            raise RecursoNoEncontradoError("El cliente indicado no existe")
+        if not cliente.activo:
+            raise ConflictoError("El cliente está inactivo")
 
-        for item in datos.detalles:
-            stmt = (
+        lineas = []
+        # El schema agrupa las repetidas; ordenar también aquí fija el orden de bloqueo.
+        for item in sorted(datos.detalles, key=lambda detalle: detalle.variante_id):
+            variante = db.scalar(
                 select(Variante)
                 .options(selectinload(Variante.producto))
                 .where(Variante.id == item.variante_id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
-            variante = db.scalar(stmt)
             if variante is None:
-                raise LookupError(f"La variante {item.variante_id} no existe")
+                raise RecursoNoEncontradoError(f"La variante {item.variante_id} no existe")
             if not variante.activo or not variante.producto.activo:
-                raise ValueError(f"La variante {variante.sku} o su producto no están activos")
+                raise ConflictoError(f"La variante {variante.sku} o su producto no están activos")
             if variante.stock < item.cantidad:
-                raise ValueError(
+                raise ConflictoError(
                     f"Stock insuficiente para {variante.sku}: disponible {variante.stock}, solicitado {item.cantidad}"
                 )
+            lineas.append((variante, item.cantidad))
 
-            variante.stock -= item.cantidad
-
-            detalle = DetallePedido(
-                pedido_id=pedido.id,
+        pedido = Pedido(cliente_id=cliente.id, estado="pendiente", detalles=[])
+        db.add(pedido)
+        for variante, cantidad in lineas:
+            variante.stock -= cantidad
+            pedido.detalles.append(DetallePedido(
                 variante_id=variante.id,
-                cantidad=item.cantidad,
+                cantidad=cantidad,
                 precio_unitario=variante.producto.precio,
-            )
-            db.add(detalle)
+            ))
 
+        db.flush()  # Obtiene IDs y fecha, sin confirmar todavía.
+        resultado = PedidoOut.model_validate(pedido)
         db.commit()
+        return resultado
     except Exception:
         db.rollback()
         raise
-
-    stmt_pedido = (
-        select(Pedido)
-        .options(selectinload(Pedido.detalles))
-        .where(Pedido.id == pedido.id)
-    )
-    return db.scalar_one(stmt_pedido)
 
 
 def listar_pedidos(
     db: Session,
     skip: int = 0,
     limit: int = 100,
+    cliente_id: int | None = None,
     estado: str | None = None,
-) -> list[Pedido]:
-    stmt = select(Pedido).options(selectinload(Pedido.detalles))
+    fecha_desde: datetime | None = None,
+    fecha_hasta: datetime | None = None,
+) -> PedidoPagina:
+    filtros = []
+    if cliente_id is not None:
+        filtros.append(Pedido.cliente_id == cliente_id)
     if estado is not None:
-        stmt = stmt.where(Pedido.estado == estado)
-    stmt = stmt.order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc()).offset(skip).limit(limit)
-    return list(db.scalars(stmt).all())
+        filtros.append(Pedido.estado == estado)
+    if fecha_desde is not None:
+        filtros.append(Pedido.fecha_creacion >= fecha_desde)
+    if fecha_hasta is not None:
+        filtros.append(Pedido.fecha_creacion <= fecha_hasta)
+
+    total = db.scalar(
+        select(func.count(Pedido.id)).where(*filtros)
+    ) or 0
+
+    stmt = (
+        select(Pedido)
+        .options(
+            selectinload(Pedido.cliente),
+            selectinload(Pedido.detalles)
+            .selectinload(DetallePedido.variante)
+            .selectinload(Variante.producto),
+        )
+        .where(*filtros)
+        .order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    items = list(db.scalars(stmt).all())
+
+    return PedidoPagina(items=items, total=total, skip=skip, limit=limit)
 
 
 def obtener_pedido(db: Session, pedido_id: int) -> Pedido | None:
@@ -80,7 +111,7 @@ def obtener_pedido(db: Session, pedido_id: int) -> Pedido | None:
         .options(selectinload(Pedido.detalles))
         .where(Pedido.id == pedido_id)
     )
-    return db.scalar_one_or_none(stmt)
+    return db.execute(stmt).scalar_one_or_none()
 
 
 def cambiar_estado_pedido(
