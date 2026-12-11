@@ -1,3 +1,7 @@
+import csv
+from io import StringIO
+
+
 def crear_pedido_para_filtro(client, cliente_id, variante_id):
     respuesta = client.post(
         "/pedidos/",
@@ -214,3 +218,132 @@ def test_listar_pedidos_filtra_por_cliente_estado_fechas_y_pagina_total(client):
     assert combinados.status_code == 200
     assert combinados.json()["total"] == 1
     assert combinados.json()["items"][0]["id"] == pedido_ana_1["id"]
+
+
+def test_exportar_pedidos_csv_respeta_filtros_y_no_pagina(client):
+    cliente = client.post(
+        "/clientes/",
+        json={
+            "nombre": '=2+2, "cliente"',
+            "email": "formula.csv@example.com",
+        },
+    )
+    otro_cliente = client.post(
+        "/clientes/",
+        json={"nombre": "Otra", "email": "otra.csv@example.com"},
+    )
+    assert cliente.status_code == otro_cliente.status_code == 201
+
+    producto = client.post(
+        "/productos/",
+        json={"nombre": "Zapatilla Sol", "precio": "25.00"},
+    )
+    assert producto.status_code == 201
+
+    variante = client.post(
+        "/variantes/",
+        json={
+            "producto_id": producto.json()["id"],
+            "talla": "38",
+            "color": "negro",
+            "stock": 5,
+        },
+    )
+    assert variante.status_code == 201
+
+    pedido_1 = crear_pedido_para_filtro(
+        client, cliente.json()["id"], variante.json()["id"]
+    )
+    pedido_2 = crear_pedido_para_filtro(
+        client, cliente.json()["id"], variante.json()["id"]
+    )
+    pedido_ajeno = crear_pedido_para_filtro(
+        client, otro_cliente.json()["id"], variante.json()["id"]
+    )
+
+    for pedido in (pedido_1, pedido_2):
+        cambio = client.patch(
+            f"/pedidos/{pedido['id']}/estado",
+            json={"estado": "completado"},
+        )
+        assert cambio.status_code == 200
+
+    respuesta = client.get(
+        "/pedidos/exportar",
+        params={
+            "cliente_id": cliente.json()["id"],
+            "estado": "completado",
+            "fecha_desde": min(
+                pedido_1["fecha_creacion"], pedido_2["fecha_creacion"]
+            ),
+            "fecha_hasta": max(
+                pedido_1["fecha_creacion"], pedido_2["fecha_creacion"]
+            ),
+            "skip": 1,
+            "limit": 1,
+        },
+    )
+
+    assert respuesta.status_code == 200
+    assert respuesta.headers["content-type"].startswith("text/csv")
+    assert respuesta.headers["content-disposition"] == (
+        'attachment; filename="pedidos.csv"'
+    )
+    assert respuesta.content.startswith(b"\xef\xbb\xbf")
+
+    filas = list(
+        csv.DictReader(
+            StringIO(respuesta.content.decode("utf-8-sig"))
+        )
+    )
+
+    assert list(filas[0]) == [
+        "id",
+        "fecha_creacion",
+        "cliente",
+        "estado",
+        "total",
+]
+    assert {int(fila["id"]) for fila in filas} == {
+        pedido_1["id"],
+        pedido_2["id"],
+    }
+    assert pedido_ajeno["id"] not in {int(fila["id"]) for fila in filas}
+    assert all(fila["estado"] == "completado" for fila in filas)
+    assert all(fila["total"] == "25.00" for fila in filas)
+    assert all(fila["cliente"] == '\'=2+2, "cliente"' for fila in filas)
+
+
+def test_exportar_pedidos_sin_resultados_devuelve_solo_cabecera(client):
+    respuesta = client.get(
+        "/pedidos/exportar",
+        params={"cliente_id": 999999},
+    )
+
+    assert respuesta.status_code == 200
+    filas = list(
+        csv.reader(StringIO(respuesta.content.decode("utf-8-sig")))
+    )
+    assert filas == [[
+        "id",
+        "fecha_creacion",
+        "cliente",
+        "estado",
+        "total",
+    ]]
+
+
+def test_exportar_pedidos_rechaza_filtros_invalidos(client):
+    consultas_invalidas = [
+        {"cliente_id": 0},
+        {"estado": "desconocido"},
+        {"fecha_desde": "2026-12-11T10:00:00"},
+        {
+            "fecha_desde": "2026-12-11T12:00:00+01:00",
+            "fecha_hasta": "2026-12-11T10:00:00+01:00",
+        },
+    ]
+
+    for parametros in consultas_invalidas:
+        respuesta = client.get("/pedidos/exportar", params=parametros)
+        assert respuesta.status_code == 422, parametros

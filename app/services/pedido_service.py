@@ -64,15 +64,12 @@ def crear_pedido(db: Session, datos: PedidoCreate) -> PedidoOut:
         raise
 
 
-def listar_pedidos(
-    db: Session,
-    skip: int = 0,
-    limit: int = 100,
-    cliente_id: int | None = None,
-    estado: str | None = None,
-    fecha_desde: datetime | None = None,
-    fecha_hasta: datetime | None = None,
-) -> PedidoPagina:
+def _filtros_pedidos(
+    cliente_id: int | None,
+    estado: str | None,
+    fecha_desde: datetime | None,
+    fecha_hasta: datetime | None,
+) -> list:
     filtros = []
     if cliente_id is not None:
         filtros.append(Pedido.cliente_id == cliente_id)
@@ -82,12 +79,11 @@ def listar_pedidos(
         filtros.append(Pedido.fecha_creacion >= fecha_desde)
     if fecha_hasta is not None:
         filtros.append(Pedido.fecha_creacion <= fecha_hasta)
+    return filtros
 
-    total = db.scalar(
-        select(func.count(Pedido.id)).where(*filtros)
-    ) or 0
 
-    stmt = (
+def _consulta_pedidos():
+    return (
         select(Pedido)
         .options(
             selectinload(Pedido.cliente),
@@ -95,14 +91,36 @@ def listar_pedidos(
             .selectinload(DetallePedido.variante)
             .selectinload(Variante.producto),
         )
-        .where(*filtros)
         .order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc())
-        .offset(skip)
-        .limit(limit)
     )
-    items = list(db.scalars(stmt).all())
 
+
+def listar_pedidos(
+    db: Session,
+    skip: int = 0,
+    limit: int = 100,
+    cliente_id: int | None = None,
+    estado: str | None = None,
+    fecha_desde: datetime | None = None,
+    fecha_hasta: datetime | None = None,
+) -> PedidoPagina:
+    filtros = _filtros_pedidos(cliente_id, estado, fecha_desde, fecha_hasta)
+    total = db.scalar(select(func.count(Pedido.id)).where(*filtros)) or 0
+    stmt = _consulta_pedidos().where(*filtros).offset(skip).limit(limit)
+    items = list(db.scalars(stmt).all())
     return PedidoPagina(items=items, total=total, skip=skip, limit=limit)
+
+
+def listar_pedidos_para_exportar(
+    db: Session,
+    cliente_id: int | None = None,
+    estado: str | None = None,
+    fecha_desde: datetime | None = None,
+    fecha_hasta: datetime | None = None,
+) -> list[Pedido]:
+    filtros = _filtros_pedidos(cliente_id, estado, fecha_desde, fecha_hasta)
+    stmt = _consulta_pedidos().where(*filtros)
+    return list(db.scalars(stmt).all())
 
 
 def obtener_pedido(db: Session, pedido_id: int) -> Pedido | None:
