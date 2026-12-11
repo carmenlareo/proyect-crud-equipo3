@@ -59,3 +59,10 @@ class PedidoOut(BaseModel):
         return sum((detalle.subtotal for detalle in self.detalles), Decimal("0.00")).quantize(
             Decimal("0.01")
         )
+
+
+class PedidoPagina(BaseModel):
+    items: list[PedidoOut]
+    total: int = Field(ge=0)
+    skip: int = Field(ge=0)
+    limit: int = Field(ge=1, le=200)

@@ -1,4 +1,6 @@
-from sqlalchemy import select
+from datetime import datetime
+
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -7,7 +9,12 @@ from app.modelos.cliente import Cliente
 from app.modelos.detalle_pedido import DetallePedido
 from app.modelos.pedido import Pedido
 from app.modelos.variante import Variante
-from app.schemas.pedido import PedidoCreate, PedidoOut, PedidoUpdateEstado
+from app.schemas.pedido import (
+    PedidoCreate,
+    PedidoOut,
+    PedidoPagina,
+    PedidoUpdateEstado,
+)
 
 
 def crear_pedido(db: Session, datos: PedidoCreate) -> PedidoOut:
@@ -57,18 +64,45 @@ def crear_pedido(db: Session, datos: PedidoCreate) -> PedidoOut:
         raise
 
 
-
 def listar_pedidos(
     db: Session,
     skip: int = 0,
     limit: int = 100,
+    cliente_id: int | None = None,
     estado: str | None = None,
-) -> list[Pedido]:
-    stmt = select(Pedido).options(selectinload(Pedido.detalles))
+    fecha_desde: datetime | None = None,
+    fecha_hasta: datetime | None = None,
+) -> PedidoPagina:
+    filtros = []
+    if cliente_id is not None:
+        filtros.append(Pedido.cliente_id == cliente_id)
     if estado is not None:
-        stmt = stmt.where(Pedido.estado == estado)
-    stmt = stmt.order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc()).offset(skip).limit(limit)
-    return list(db.scalars(stmt).all())
+        filtros.append(Pedido.estado == estado)
+    if fecha_desde is not None:
+        filtros.append(Pedido.fecha_creacion >= fecha_desde)
+    if fecha_hasta is not None:
+        filtros.append(Pedido.fecha_creacion <= fecha_hasta)
+
+    total = db.scalar(
+        select(func.count(Pedido.id)).where(*filtros)
+    ) or 0
+
+    stmt = (
+        select(Pedido)
+        .options(
+            selectinload(Pedido.cliente),
+            selectinload(Pedido.detalles)
+            .selectinload(DetallePedido.variante)
+            .selectinload(Variante.producto),
+        )
+        .where(*filtros)
+        .order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc())
+        .offset(skip)
+        .limit(limit)
+    )
+    items = list(db.scalars(stmt).all())
+
+    return PedidoPagina(items=items, total=total, skip=skip, limit=limit)
 
 
 def obtener_pedido(db: Session, pedido_id: int) -> Pedido | None:
