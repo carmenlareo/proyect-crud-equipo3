@@ -284,3 +284,27 @@ Prueba ejecutada:
 ```text
 python -m pytest app/tests/test_pedidos.py -q
 3 passed
+
+## Filtrar y paginar pedidos
+
+`GET /pedidos/` permite filtrar los pedidos y paginar los resultados.
+
+Parámetros opcionales:
+
+- `cliente_id`: ID positivo del cliente.
+- `estado`: `pendiente`, `completado` o `cancelado`.
+- `fecha_desde` y `fecha_hasta`: fechas ISO 8601 con zona horaria. Ambos límites son inclusivos y `fecha_desde` no puede ser posterior a `fecha_hasta`.
+
+Parámetros de paginación:
+
+- `skip`: desplazamiento; por defecto `0`, mínimo `0`.
+- `limit`: tamaño de página; por defecto `100`, entre `1` y `200`.
+
+Los resultados se ordenan por fecha de creación e ID descendentes. La respuesta incluye `items`, `total`, `skip` y `limit`. `total` cuenta las coincidencias que cumplen los filtros antes de aplicar la paginación. Los parámetros inválidos devuelven `422`; sin coincidencias, `items` es una lista vacía y `total` es `0`.
+
+Pruebas ejecutadas:
+
+- `python -m pytest app/tests/test_pedidos.py -q` — 5 passed.
+- `python -m pytest app/tests -q` — 160 passed, 57 skipped, 11 subtests passed in 26.34s.
+
+Se comprobó en Swagger que `GET /pedidos/` muestra los seis parámetros y el esquema `{items, total, skip, limit}`.
