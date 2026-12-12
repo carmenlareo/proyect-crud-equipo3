@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_admin
 from app.config.config import get_db
-from app.schemas.variante import VarianteCreate, VarianteOut, VarianteUpdate
+from app.schemas.variante import AjusteStock, ReposicionStock, VarianteCreate, VarianteOut, VarianteUpdate
 from app.services import variante_service
 
 router = APIRouter(prefix="/variantes", tags=["Variantes"])
@@ -91,14 +91,12 @@ def obtener_variante(variante_id: int, db: Session = Depends(get_db)) -> Variant
     "/{variante_id}",
     response_model=VarianteOut,
     dependencies=[Depends(require_admin)],
-    summary="Actualizar stock o activar/desactivar variante",
+    summary="Activar o desactivar variante",
     description='Enviar {"activo": false} para desactivar o {"activo": true} para reactivar. '
-    "No elimina registros ni cambia su identidad. Los campos omitidos se conservan; "
-    "no se admite null ni campos adicionales. Stock: entero no negativo.",
-    responses={
-        404: {"description": "Variante inexistente"},
-        422: {"description": "Campo inválido o intento de cambiar la identidad"},
-    },
+                "No elimina registros ni cambia su identidad. Los campos omitidos se conservan; "
+                "no se admite null ni campos adicionales. Para stock, usar reposiciones o ajustes.",
+    responses={404: {"description": "Variante inexistente"},
+               422: {"description": "Campo inválido o intento de cambiar la identidad"}},
 )
 def actualizar_variante(
     variante_id: int, datos: VarianteUpdate, db: Session = Depends(get_db)
@@ -113,3 +111,34 @@ def actualizar_variante(
     if variante is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Variante no encontrada")
     return variante
+
+
+@router.post(
+    "/{variante_id}/stock/reposiciones", response_model=VarianteOut,
+    summary="Reponer unidades de una variante",
+    description="Suma cantidad al stock actual bajo bloqueo de fila. Entero positivo. "
+                "Disponible también para variantes inactivas. Repetir una petición vuelve a sumar.",
+    responses={404: {"description": "Variante inexistente"},
+               409: {"description": "El resultado supera el límite de stock"},
+               422: {"description": "Cantidad inválida o campos adicionales"}},
+)
+def reponer_stock(
+    variante_id: int, datos: ReposicionStock, db: Session = Depends(get_db)
+) -> VarianteOut:
+    return variante_service.cambiar_stock(db, variante_id, datos.cantidad)
+
+
+@router.post(
+    "/{variante_id}/stock/ajustes", response_model=VarianteOut,
+    summary="Ajustar unidades de una variante",
+    description="Aplica una diferencia al stock actual: positiva suma, negativa resta. "
+                "Entero distinto de cero. Nunca fija un valor absoluto. "
+                "Disponible también para variantes inactivas. Repetir una petición repite el ajuste.",
+    responses={404: {"description": "Variante inexistente"},
+               409: {"description": "Stock insuficiente o resultado fuera del límite"},
+               422: {"description": "Cantidad inválida o campos adicionales"}},
+)
+def ajustar_stock(
+    variante_id: int, datos: AjusteStock, db: Session = Depends(get_db)
+) -> VarianteOut:
+    return variante_service.cambiar_stock(db, variante_id, datos.cantidad)

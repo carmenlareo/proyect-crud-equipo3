@@ -14,6 +14,17 @@ router = APIRouter(prefix="/productos", tags=["Productos"])
     response_model=ProductoOut,
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_admin)],
+    summary="Registrar modelo de calzado",
+    description=(
+        "Registra un modelo de calzado con precio positivo. "
+        "La marca y la descripción son opcionales. "
+        "El producto está activo por defecto. "
+        "El catálogo inicial incluye Zapatilla Sol, "
+        "Zapato Terra y Bota Luna. "
+        "Se pueden registrar nombres adicionales, pero "
+        "para crear sus variantes será necesario ampliar "
+        "el mapa de prefijos SKU del trigger de la base de datos."
+    ),
 )
 def crear_producto(datos: ProductoCreate, db: Session = Depends(get_db)) -> ProductoOut:
     try:

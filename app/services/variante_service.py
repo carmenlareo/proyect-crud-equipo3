@@ -2,10 +2,10 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
 
-from app.utils.exceptions import RecursoNoEncontradoError
+from app.utils.exceptions import ConflictoError, RecursoNoEncontradoError
 from app.modelos.producto import Producto
 from app.modelos.variante import Variante
-from app.schemas.variante import VarianteCreate, VarianteUpdate
+from app.schemas.variante import MAX_STOCK, VarianteCreate, VarianteOut, VarianteUpdate
 
 
 def crear_variante(db: Session, datos: VarianteCreate) -> Variante:
@@ -80,3 +80,31 @@ def actualizar_variante(
 
     db.refresh(variante)
     return variante
+
+def cambiar_stock(db: Session, variante_id: int, cantidad: int) -> VarianteOut:
+    """Aplica una variación bajo bloqueo de fila hasta commit o rollback."""
+    try:
+        variante = db.scalar(
+            select(Variante)
+            .where(Variante.id == variante_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if variante is None:
+            raise RecursoNoEncontradoError("Variante no encontrada")
+
+        nuevo_stock = variante.stock + cantidad
+        if nuevo_stock < 0:
+            raise ConflictoError("Stock insuficiente para aplicar el ajuste")
+        if nuevo_stock > MAX_STOCK:
+            raise ConflictoError("El resultado supera el máximo de stock permitido")
+
+        variante.stock = nuevo_stock
+        db.flush()
+        # Captura el resultado de ESTA operación antes de liberar el bloqueo.
+        resultado = VarianteOut.model_validate(variante)
+        db.commit()
+        return resultado
+    except Exception:
+        db.rollback()
+        raise

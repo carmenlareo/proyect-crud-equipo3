@@ -134,13 +134,12 @@ con ese estado. Una variante inactiva sigue siendo consultable por ID y SKU.
 No se añade DELETE ni se elimina ninguna venta. La disponibilidad para crear
 pedidos pertenece al contrato de pedidos, no a estas consultas.
 
-PATCH admite únicamente `activo` (booleano JSON real) y el campo `stock` ya
-existente (entero no negativo, sin coerción de texto/booleanos/decimales).
-Los omitidos se conservan. Se rechazan `null` explícitos y campos adicionales,
-incluida la identidad del zapato, con 422 antes de escribir. `{}` mantiene
+PATCH admite únicamente `activo` (booleano JSON real). Los campos omitidos
+se conservan. Se rechazan `null` explícitos y campos adicionales, incluido
+`stock` y la identidad del zapato, con 422 antes de escribir. `{}` mantiene
 el registro y devuelve 200. Un ID inexistente con cuerpo válido devuelve 404.
-La reposición, el ajuste y su concurrencia se desarrollarán en #36; esta tarea
-no cambia el esquema SQL ni implementa todavía esas operaciones.
+Para modificar existencias, utilizar las operaciones de #36 descritas abajo.
+No se cambia el esquema SQL.
 
 ### Pruebas de #35
 
@@ -156,3 +155,81 @@ repetidas, identidad/stock e historial sin cambios y rechazo de mutaciones
 inválidas. Inserta una venta ficticia directamente en el esquema de pruebas
 para comprobar su conservación, sin depender de la creación HTTP de pedidos.
 Incluye también las siete pruebas heredadas de errores HTTP.
+
+
+## Reposición y ajuste seguro de stock (#36)
+
+Estas operaciones modifican existencias actuales; no crean tablas de movimientos
+ni alteran el esquema SQL. Devuelven 200 con la variante completa actualizada.
+
+| Petición | Cuerpo | Con stock inicial 5 |
+|---|---|---|
+| `POST /variantes/1/stock/reposiciones` | `{"cantidad": 3}` | Resultado 8. |
+| `POST /variantes/1/stock/ajustes` | `{"cantidad": -2}` | Resultado 3. |
+| `POST /variantes/1/stock/ajustes` | `{"cantidad": 2}` | Resultado 7. |
+| `POST /variantes/1/stock/ajustes` | `{"cantidad": -6}` | 409; conserva 5. |
+
+Cada ejemplo parte de 5, de forma independiente. `cantidad` siempre es una
+diferencia, nunca el valor final. Para corregir de 5 a 3 se envía -2.
+Los IDs son ilustrativos. No repetir ejemplos sobre datos reales sin intención
+de modificarlos. Las operaciones no son idempotentes: repetir una petición
+válida vuelve a aplicar la cantidad; no se implementa una clave de idempotencia.
+
+### Validación y respuestas
+
+- Reposición: entero positivo entre 1 y 2147483647.
+- Ajuste: entero distinto de cero entre -2147483647 y 2147483647.
+- No se aceptan texto, booleanos, decimales (incluido 2.0), null, campos
+  adicionales ni cantidades omitidas. Error 422 antes de escribir.
+- El resultado debe estar entre 0 y 2147483647 (INTEGER de PostgreSQL).
+  Stock insuficiente o desbordamiento: 409 con rollback.
+- Variante inexistente con cuerpo válido: 404.
+- Un error de base de datos provoca rollback y usa el manejador central
+  de errores; no se devuelve éxito si falla el commit.
+- Se permite gestionar existencias de una variante inactiva, sin activarla.
+- La creación conserva su stock inicial, ahora limitado al rango INTEGER.
+
+### Cierre de la actualización directa de stock
+
+`PATCH /variantes/{id}` admite únicamente `activo`: enviar `stock`, incluso 0,
+devuelve 422. Esto cambia expresamente el contrato anterior de actualización
+de stock absoluto. Los clientes que lo utilizaran deben pasar a los POST
+anteriores. El listado y la respuesta mantienen su formato. No se toca el
+stock existente al arrancar, migrar código o consultar.
+
+### Cómo se evita perder cambios simultáneos
+
+El servicio carga la variante con `SELECT ... FOR UPDATE`, manteniendo un
+bloqueo de esa fila hasta commit o rollback. Una segunda operación sobre esa
+variante espera, lee el valor actualizado y calcula desde él. El bloqueo no
+abarca todas las variantes. Se refresca la identidad ORM con populate_existing
+para evitar un stock obsoleto si la sesión ya había cargado la variante.
+
+Tras validar el resultado se hace flush, se captura la respuesta de esa
+operación y se confirma. Ante cualquier excepción se revierte. No se vuelve
+a consultar después de liberar el bloqueo: otra operación posterior podría
+haber cambiado el stock. El stock consultado posteriormente sí puede diferir
+de la respuesta de una operación anterior si ha habido más movimientos.
+
+Los servicios actuales de pedidos también bloquean variantes; este trabajo
+verifica la concurrencia entre reposiciones y ajustes. Las pruebas completas
+de pedidos corresponden a sus historias. Una escritura externa que no respete
+este contrato no queda cubierta por estas garantías de la API.
+
+### Ejecución de pruebas de #36
+
+```bash
+.venv/Scripts/python.exe -m pytest --noconftest -p no:cacheprovider app/tests/test_stock.py app/tests/test_variante_lifecycle.py app/tests/test_variante_create.py app/tests/test_http_errors.py app/tests/test_logger.py -q
+RUN_HTTP_POSTGRES=1 .venv/Scripts/python.exe -m unittest app.tests.test_stock_postgres app.tests.test_variante_lifecycle_postgres app.tests.test_variantes_postgres -q
+```
+
+No se carga conftest.py ni se limpia public o zapateria_dev. Se reutilizan
+esquemas temporales de zapateria_test con borrado exclusivo al terminar.
+No ejecutar junto a la suite general que recrea zapateria_test.
+
+Además de validación, límites y rollback, se verifica conservación de identidad,
+estado e historial, bloqueo del PATCH absoluto y operaciones repetidas.
+Las pruebas concurrentes abren dos peticiones con sesiones distintas, mantienen
+la fila bloqueada y comprueban en pg_stat_activity que ambas esperan realmente
+antes de liberarla. Se prueban dos reposiciones, dos decrementos sin stock para
+ambos y una reposición junto a un ajuste. Las esperas tienen límites de tiempo.

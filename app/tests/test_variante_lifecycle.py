@@ -34,7 +34,7 @@ def _regular_user() -> Usuario:
 
 @pytest.mark.parametrize("data", [
     {"activo": None}, {"stock": None}, {"activo": "false"}, {"activo": 0},
-    {"stock": True}, {"stock": "2"}, {"stock": 2.0}, {"stock": -1},
+    {"stock": True}, {"stock": "2"}, {"stock": 2.0}, {"stock": -1}, {"stock": 0}, {"stock": 5},
     {"sku": "OTRO"}, {"producto_id": 2}, {"talla": "39"}, {"color": "rojo"},
 ])
 def test_invalid_patch_never_writes(data):
@@ -54,7 +54,7 @@ def test_invalid_patch_never_writes(data):
         app.dependency_overrides.update(saved)
 
 
-@pytest.mark.parametrize("data", [{}, {"activo": False}, {"activo": True}, {"stock": 0}])
+@pytest.mark.parametrize("data", [{}, {"activo": False}, {"activo": True}])
 def test_only_explicit_fields_are_updated(data):
     assert VarianteUpdate(**data).model_dump(exclude_unset=True) == data
 
