@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,12 +17,24 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
-    model_config = SettingsConfigDict(  
+    model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def validate_jwt_secret(self) -> "Settings":
+        if not self.JWT_SECRET_KEY or not self.JWT_SECRET_KEY.strip():
+            raise ValueError(
+                "JWT_SECRET_KEY debe estar definida y no puede estar vacía."
+            )
+        if len(self.JWT_SECRET_KEY.strip()) < 16:
+            raise ValueError(
+                "JWT_SECRET_KEY debe tener al menos 16 caracteres."
+            )
+        return self
 
     @property
     def DATABASE_URL(self) -> str:
@@ -32,8 +45,8 @@ class Settings(BaseSettings):
 
 
 @lru_cache
-def get_settings() -> Settings: 
-        return Settings()
+def get_settings() -> Settings:
+    return Settings()
 
 
 settings = get_settings()
