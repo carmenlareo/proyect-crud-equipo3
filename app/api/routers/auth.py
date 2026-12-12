@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_current_user, get_session
+from app.api.dependencies import get_session, require_roles
 from app.modelos.usuario import Usuario
 from app.schemas.auth import TokenResponse, UsuarioResponse
 from app.services.auth_service import authenticate_user, create_access_token
@@ -46,11 +46,14 @@ def login(
     responses={
         401: {
             "description": "Token ausente, inválido o expirado",
-        }
+        },
+        403: {
+            "description": "Rol sin permiso para acceder al recurso",
+        },
     },
 )
 def read_current_user(
-    current_user: Annotated[Usuario, Depends(get_current_user)],
+    current_user: Annotated[Usuario, Depends(require_roles("admin", "usuario"))],
 ) -> Usuario:
     """Devuelve los datos del usuario autenticado mediante el token Bearer."""
     return current_user

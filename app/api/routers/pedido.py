@@ -1,9 +1,10 @@
+# app/api/routers/pedido.py
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_current_user, require_admin
+from app.api.dependencies import require_roles
 from app.config.config import get_db
 from app.schemas.pedido import (
     EstadoPedido,
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
     "/",
     response_model=PedidoOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_roles("admin", "usuario"))],
     summary="Crear pedido con descuento seguro de stock",
     description="Cliente, producto y variantes deben estar activos. Agrupa variantes repetidas. "
                 "Toma precios del servidor y guarda pedido, líneas y stock en una transacción. "
@@ -37,7 +38,7 @@ def crear_pedido(datos: PedidoCreate, db: Session = Depends(get_db)) -> PedidoOu
 @router.get(
     "/",
     response_model=PedidoPagina,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_roles("admin"))],
     summary="Filtrar y paginar pedidos",
     description=(
         "Filtra opcionalmente por cliente, estado y rango de fechas. "
@@ -83,7 +84,7 @@ def listar_pedidos(
 @router.get(
     "/{pedido_id}",
     response_model=PedidoOut,
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_roles("admin"))],
 )
 def obtener_pedido(pedido_id: int, db: Session = Depends(get_db)) -> PedidoOut:
     pedido = pedido_service.obtener_pedido(db, pedido_id)
@@ -95,7 +96,7 @@ def obtener_pedido(pedido_id: int, db: Session = Depends(get_db)) -> PedidoOut:
 @router.patch(
     "/{pedido_id}/estado",
     response_model=PedidoOut,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_roles("admin"))],
     summary="Cambiar el estado de un pedido pendiente",
     description='Enviar {"estado": "cancelado"} para cancelar y devolver todas las unidades una vez. '
                 "Repetir el estado actual devuelve 200 sin repetir efectos. "

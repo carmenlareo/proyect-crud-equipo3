@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import require_admin
+from app.api.dependencies import require_roles
 from app.config.config import get_db
 from app.schemas.producto import ProductoCreate, ProductoOut, ProductoUpdate
 from app.services import producto_service
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/productos", tags=["Productos"])
     "/",
     response_model=ProductoOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_roles("admin"))],
     summary="Registrar modelo de calzado",
     description=(
         "Registra un modelo de calzado con precio positivo. "
@@ -56,7 +56,7 @@ def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> Product
 @router.patch(
     "/{producto_id}",
     response_model=ProductoOut,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_roles("admin"))],
 )
 def actualizar_producto(
     producto_id: int, datos: ProductoUpdate, db: Session = Depends(get_db)

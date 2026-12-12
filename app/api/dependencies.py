@@ -1,5 +1,5 @@
 # app/api/dependencies.py
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -47,6 +47,22 @@ def get_current_user(
         raise credentials_exception
 
     return user
+
+
+def require_roles(*allowed_roles: str) -> Callable[..., Usuario]:
+    """Permite el acceso únicamente a usuarios cuyo rol esté en allowed_roles."""
+
+    def _role_checker(
+        current_user: Annotated[Usuario, Depends(get_current_user)],
+    ) -> Usuario:
+        if current_user.rol not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="No tienes permisos suficientes para realizar esta acción",
+            )
+        return current_user
+
+    return _role_checker
 
 
 def require_admin(

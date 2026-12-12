@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_current_user, require_admin
+from app.api.dependencies import require_roles
 from app.config.config import get_db
 from app.schemas.cliente import ClienteCreate, ClienteOut, ClienteUpdate
 from app.services import cliente_service
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/clientes", tags=["Clientes"])
     "/",
     response_model=ClienteOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_roles("admin", "usuario"))],
     summary="Registrar cliente",
     description="Registra un cliente con nombre y email válidos; el teléfono es opcional.",
     responses={409: {"description": "Ya existe un cliente con ese correo electrónico."}},
@@ -29,7 +29,7 @@ def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)) -> Client
 @router.get(
     "/",
     response_model=list[ClienteOut],
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_roles("admin"))],
     summary="Listar clientes",
     description=(
         "Devuelve clientes ordenados por ID ascendente. Incluye activos e "
@@ -51,7 +51,7 @@ def listar_clientes(
 @router.get(
     "/{cliente_id}",
     response_model=ClienteOut,
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_roles("admin"))],
     summary="Consultar cliente por ID",
     responses={404: {"description": "Cliente no encontrado"}},
 )
@@ -68,7 +68,7 @@ def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOu
 @router.patch(
     "/{cliente_id}",
     response_model=ClienteOut,
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_roles("admin"))],
     summary="Actualizar o reactivar cliente",
     description=(
         "Actualiza los campos enviados. El correo se normaliza. "
@@ -96,7 +96,7 @@ def actualizar_cliente(
 @router.delete(
     "/{cliente_id}",
     response_model=ClienteOut,
-    dependencies=[Depends(get_current_user)],
+    dependencies=[Depends(require_roles("admin"))],
     summary="Desactivar cliente",
     description=(
         "Desactiva el cliente sin borrar su historial. "

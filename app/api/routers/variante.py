@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import require_admin
+from app.api.dependencies import require_roles
 from app.config.config import get_db
 from app.schemas.variante import AjusteStock, ReposicionStock, VarianteCreate, VarianteOut, VarianteUpdate
 from app.services import variante_service
@@ -13,7 +13,7 @@ router = APIRouter(prefix="/variantes", tags=["Variantes"])
     "/",
     response_model=VarianteOut,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_roles("admin"))],
     summary="Crear variante con SKU automático",
     description="Tallas 36–40, colores negro/blanco/rojo y stock entero no negativo. "
     "No enviar sku: lo genera PostgreSQL. Stock omitido: 0.",
@@ -90,7 +90,7 @@ def obtener_variante(variante_id: int, db: Session = Depends(get_db)) -> Variant
 @router.patch(
     "/{variante_id}",
     response_model=VarianteOut,
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_roles("admin"))],
     summary="Activar o desactivar variante",
     description='Enviar {"activo": false} para desactivar o {"activo": true} para reactivar. '
                 "No elimina registros ni cambia su identidad. Los campos omitidos se conservan; "
@@ -114,7 +114,9 @@ def actualizar_variante(
 
 
 @router.post(
-    "/{variante_id}/stock/reposiciones", response_model=VarianteOut,
+    "/{variante_id}/stock/reposiciones",
+    response_model=VarianteOut,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Reponer unidades de una variante",
     description="Suma cantidad al stock actual bajo bloqueo de fila. Entero positivo. "
                 "Disponible también para variantes inactivas. Repetir una petición vuelve a sumar.",
@@ -129,7 +131,9 @@ def reponer_stock(
 
 
 @router.post(
-    "/{variante_id}/stock/ajustes", response_model=VarianteOut,
+    "/{variante_id}/stock/ajustes",
+    response_model=VarianteOut,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Ajustar unidades de una variante",
     description="Aplica una diferencia al stock actual: positiva suma, negativa resta. "
                 "Entero distinto de cero. Nunca fija un valor absoluto. "
