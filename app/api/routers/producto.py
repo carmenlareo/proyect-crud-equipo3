@@ -28,7 +28,21 @@ def crear_producto(datos: ProductoCreate, db: Session = Depends(get_db)) -> Prod
     return producto_service.crear_producto(db, datos)
 
 
-@router.get("/", response_model=list[ProductoOut])
+@router.get(
+    "/",
+    response_model=list[ProductoOut],
+    summary="Listar modelos de calzado",
+    description=(
+        "Devuelve los modelos de calzado ordenados por ID ascendente. "
+        "Permite paginar mediante skip y limit. "
+        "Por defecto incluye modelos activos e inactivos. "
+        "Con solo_activos=true devuelve únicamente los activos. "
+        "El precio es común a todas las variantes de un modelo."
+    ),
+    responses={
+        422: {"description": "Parámetros de consulta inválidos"},
+    },
+)
 def listar_productos(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
