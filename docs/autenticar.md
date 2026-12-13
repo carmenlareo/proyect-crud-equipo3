@@ -46,3 +46,9 @@ JWT_SECRET_KEY="clave-de-prueba-super-segura-32chars!" PYTHONPATH=. pytest app/t
 ```todos los test PASSED =================================== 102 passed, 28 skipped, 11 subtests passed in 30.18s ===================================
 
 PYTHONPATH=. pytest app/tests -v
+
+python -m pytest
+
+para ejecutar 005_sqlcliente_usuario.sql
+
+psql -U <usuario> -h <host> -d <nombre_bd> -f ruta/al/archivo/005_sqlcliente_usuario.sql

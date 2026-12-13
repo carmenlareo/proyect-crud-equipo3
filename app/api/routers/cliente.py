@@ -1,9 +1,9 @@
-# app/api/routers/cliente.py
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import require_roles
+from app.api.dependencies import get_current_user, require_roles
 from app.config.config import get_db
+from app.modelos.usuario import Usuario
 from app.schemas.cliente import ClienteCreate, ClienteOut, ClienteUpdate
 from app.services import cliente_service
 
@@ -46,6 +46,27 @@ def listar_clientes(
     return cliente_service.listar_clientes(
         db, skip=skip, limit=limit, solo_activos=solo_activos
     )
+
+
+@router.get(
+    "/me",
+    response_model=ClienteOut,
+    dependencies=[Depends(require_roles("admin", "usuario"))],
+    summary="Consultar ficha de cliente del usuario actual",
+    description="Devuelve la ficha de cliente vinculada al usuario autenticado.",
+    responses={404: {"description": "El usuario no tiene una ficha de cliente asociada"}},
+)
+def obtener_mi_cliente(
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ClienteOut:
+    cliente = cliente_service.obtener_cliente_por_usuario(db, current_user.id)
+    if cliente is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El usuario no tiene una ficha de cliente asociada. Se creará cuando realices tu primer pedido.",
+        )
+    return cliente
 
 
 @router.get(

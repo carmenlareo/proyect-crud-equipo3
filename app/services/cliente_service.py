@@ -46,6 +46,11 @@ def obtener_cliente(db: Session, cliente_id: int) -> Cliente | None:
     return db.get(Cliente, cliente_id)
 
 
+def obtener_cliente_por_usuario(db: Session, usuario_id: int) -> Cliente | None:
+    stmt = select(Cliente).where(Cliente.usuario_id == usuario_id)
+    return db.scalar(stmt)
+
+
 def actualizar_cliente(
     db: Session,
     cliente_id: int,

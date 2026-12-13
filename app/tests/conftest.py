@@ -97,6 +97,7 @@ def _init_schema() -> None:
     sql_files = [
         db_dir / "001_esquema.sql",
         db_dir / "004_usuarios.sql",
+        db_dir / "005_sqlcliente_usuario.sql",
     ]
 
     for sql_path in sql_files:
@@ -108,7 +109,6 @@ def _init_schema() -> None:
         for sql_path in sql_files:
             schema_sql = sql_path.read_text(encoding="utf-8")
             conn.exec_driver_sql(schema_sql, execution_options={"no_parameters": True})
-
 
 def _reset_data_only() -> None:
     """

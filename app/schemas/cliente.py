@@ -84,3 +84,4 @@ class ClienteOut(BaseModel):
     email: str
     telefono: str | None
     activo: bool
+    usuario_id: int | None = None
