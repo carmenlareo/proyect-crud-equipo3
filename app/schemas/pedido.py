@@ -33,7 +33,16 @@ class PedidoCreate(BaseModel):
 
 
 class PedidoUpdateEstado(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     estado: EstadoPedido
+
+
+class ClientePedidoOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    nombre: str
 
 
 class PedidoOut(BaseModel):
@@ -41,6 +50,7 @@ class PedidoOut(BaseModel):
 
     id: int
     cliente_id: int
+    cliente: ClientePedidoOut
     fecha_creacion: datetime
     estado: EstadoPedido
     detalles: list[DetallePedidoOut] = Field(default_factory=list)
@@ -51,3 +61,10 @@ class PedidoOut(BaseModel):
         return sum((detalle.subtotal for detalle in self.detalles), Decimal("0.00")).quantize(
             Decimal("0.01")
         )
+
+
+class PedidoPagina(BaseModel):
+    items: list[PedidoOut]
+    total: int = Field(ge=0)
+    skip: int = Field(ge=0)
+    limit: int = Field(ge=1, le=200)

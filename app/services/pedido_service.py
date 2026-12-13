@@ -1,5 +1,6 @@
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
+from datetime import datetime
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.utils.exceptions import ConflictoError, RecursoNoEncontradoError
@@ -7,7 +8,13 @@ from app.modelos.cliente import Cliente
 from app.modelos.detalle_pedido import DetallePedido
 from app.modelos.pedido import Pedido
 from app.modelos.variante import Variante
-from app.schemas.pedido import PedidoCreate, PedidoOut, PedidoUpdateEstado
+from app.schemas.variante import MAX_STOCK
+from app.schemas.pedido import (
+    PedidoCreate,
+    PedidoOut,
+    PedidoPagina,
+    PedidoUpdateEstado,
+)
 
 
 def crear_pedido(db: Session, datos: PedidoCreate) -> PedidoOut:
@@ -57,17 +64,62 @@ def crear_pedido(db: Session, datos: PedidoCreate) -> PedidoOut:
         raise
 
 
+def _filtros_pedidos(
+    cliente_id: int | None,
+    estado: str | None,
+    fecha_desde: datetime | None,
+    fecha_hasta: datetime | None,
+) -> list:
+    filtros = []
+    if cliente_id is not None:
+        filtros.append(Pedido.cliente_id == cliente_id)
+    if estado is not None:
+        filtros.append(Pedido.estado == estado)
+    if fecha_desde is not None:
+        filtros.append(Pedido.fecha_creacion >= fecha_desde)
+    if fecha_hasta is not None:
+        filtros.append(Pedido.fecha_creacion <= fecha_hasta)
+    return filtros
+
+
+def _consulta_pedidos():
+    return (
+        select(Pedido)
+        .options(
+            selectinload(Pedido.cliente),
+            selectinload(Pedido.detalles)
+            .selectinload(DetallePedido.variante)
+            .selectinload(Variante.producto),
+        )
+        .order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc())
+    )
+
 
 def listar_pedidos(
     db: Session,
     skip: int = 0,
     limit: int = 100,
+    cliente_id: int | None = None,
     estado: str | None = None,
+    fecha_desde: datetime | None = None,
+    fecha_hasta: datetime | None = None,
+) -> PedidoPagina:
+    filtros = _filtros_pedidos(cliente_id, estado, fecha_desde, fecha_hasta)
+    total = db.scalar(select(func.count(Pedido.id)).where(*filtros)) or 0
+    stmt = _consulta_pedidos().where(*filtros).offset(skip).limit(limit)
+    items = list(db.scalars(stmt).all())
+    return PedidoPagina(items=items, total=total, skip=skip, limit=limit)
+
+
+def listar_pedidos_para_exportar(
+    db: Session,
+    cliente_id: int | None = None,
+    estado: str | None = None,
+    fecha_desde: datetime | None = None,
+    fecha_hasta: datetime | None = None,
 ) -> list[Pedido]:
-    stmt = select(Pedido).options(selectinload(Pedido.detalles))
-    if estado is not None:
-        stmt = stmt.where(Pedido.estado == estado)
-    stmt = stmt.order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc()).offset(skip).limit(limit)
+    filtros = _filtros_pedidos(cliente_id, estado, fecha_desde, fecha_hasta)
+    stmt = _consulta_pedidos().where(*filtros)
     return list(db.scalars(stmt).all())
 
 
@@ -84,34 +136,46 @@ def cambiar_estado_pedido(
     db: Session,
     pedido_id: int,
     datos: PedidoUpdateEstado,
-) -> Pedido | None:
-    pedido = obtener_pedido(db, pedido_id)
-    if pedido is None:
-        return None
+) -> PedidoOut | None:
+    try:
+        # Compartir el bloqueo con los demás cambios de estado evita que una
+        # cancelación concurrente reabra o modifique un pedido ya completado.
+        pedido = db.scalar(
+            select(Pedido)
+            .options(selectinload(Pedido.detalles))
+            .where(Pedido.id == pedido_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+        if pedido is None:
+            return None
 
-    nuevo_estado = datos.estado
-    if pedido.estado == nuevo_estado:
-        return pedido
+        nuevo_estado = datos.estado
+        if pedido.estado != nuevo_estado:
+            if pedido.estado != "pendiente":
+                raise ConflictoError("Solo se puede cambiar el estado de un pedido pendiente")
 
-    # Si se cancela un pedido que no estaba cancelado, devolvemos el stock
-    if nuevo_estado == "cancelado" and pedido.estado != "cancelado":
-        try:
-            for detalle in pedido.detalles:
-                variante = db.scalar(
-                    select(Variante)
-                    .where(Variante.id == detalle.variante_id)
-                    .with_for_update()
-                )
-                if variante is not None:
-                    variante.stock += detalle.cantidad
+            if nuevo_estado == "cancelado":
+                # Pedido y variantes permanecen bloqueados hasta confirmar toda la devolución.
+                for detalle in sorted(pedido.detalles, key=lambda linea: linea.variante_id):
+                    variante = db.scalar(
+                        select(Variante)
+                        .where(Variante.id == detalle.variante_id)
+                        .with_for_update()
+                        .execution_options(populate_existing=True)
+                    )
+                    if variante is None:
+                        raise ConflictoError("No se puede devolver stock: falta una variante del pedido")
+                    nuevo_stock = variante.stock + detalle.cantidad
+                    if nuevo_stock > MAX_STOCK:
+                        raise ConflictoError("La devolución supera el máximo de stock permitido")
+                    variante.stock = nuevo_stock
             pedido.estado = nuevo_estado
-            db.commit()
-        except IntegrityError:
-            db.rollback()
-            raise
-    else:
-        pedido.estado = nuevo_estado
-        db.commit()
 
-    db.refresh(pedido)
-    return pedido
+        db.flush()
+        resultado = PedidoOut.model_validate(pedido)
+        db.commit()  # Libera el bloqueo, también si se repite el mismo estado.
+        return resultado
+    except Exception:
+        db.rollback()
+        raise
