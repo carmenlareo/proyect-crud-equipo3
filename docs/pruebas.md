@@ -270,3 +270,139 @@ Resultado obtenido:
 - Fecha: 9 de diciembre de 2026.
 
 La integración se realizó sin conflictos y no se detectaron fallos en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
+
+
+## Consultar y paginar catálogo (tarea 12, issue #32)
+
+Se ampliaron los endpoints existentes de consulta del catálogo
+sin duplicar rutas ni modificar el formato de respuesta.
+
+Se incorporaron los filtros de talla, color y disponibilidad
+al listado de variantes, manteniendo los filtros anteriores.
+
+La paginación conserva el contrato utilizado en clientes:
+skip, limit y orden estable por ID ascendente.
+
+### Pruebas realizadas
+
+Las pruebas se ejecutaron sobre `zapateria_test`, sin modificar
+los datos de `zapateria_dev`.
+
+Archivos de pruebas incorporados:
+
+- `app/tests/test_productos_consulta.py`
+- `app/tests/test_variantes_consulta.py`
+
+Comandos ejecutados:
+
+```bash
+python -m pytest app/tests/test_productos_consulta.py -v
+python -m pytest app/tests/test_variantes_consulta.py -v
+```
+
+Resultados obtenidos:
+
+- Consulta de productos: 8 passed.
+- Consulta de variantes: 23 passed.
+- Total de pruebas nuevas superadas: 31.
+- Pruebas fallidas: 0.
+- Fecha: 11 de diciembre de 2026.
+
+### Casos comprobados
+
+- Listado vacío de productos y variantes.
+- Consulta individual por ID.
+- Consulta de variantes por SKU.
+- Recursos inexistentes.
+- Filtros por modelo, talla y color.
+- Filtros combinados.
+- Variantes disponibles y no disponibles.
+- Validación de parámetros incorrectos.
+- Paginación y orden estable.
+- Aplicación de filtros antes de paginar.
+- Compatibilidad con los filtros de estado existentes.
+- Rechazo de filtros contradictorios.
+- Precio común por modelo y stock independiente por variante.
+
+### Verificación conjunta de las tareas 11 y 12
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests/test_productos.py app/tests/test_productos_consulta.py app/tests/test_variantes_consulta.py -v
+```
+
+Resultado obtenido:
+
+`53 passed`
+
+- Registro de productos: 22 pruebas.
+- Consulta de productos: 8 pruebas.
+- Consulta de variantes: 23 pruebas.
+- Pruebas fallidas: 0.
+
+### Verificación de integración con el proyecto
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado obtenido:
+
+`186 passed, 57 skipped, 11 subtests passed`
+
+- Pruebas totales: 243.
+- Pruebas superadas: 186.
+- Pruebas omitidas: 57.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+- Fecha: 11 de diciembre de 2026.
+
+No se detectaron regresiones en las pruebas ejecutadas.
+Las pruebas omitidas no se consideran verificadas.
+
+### Verificación de Swagger
+
+Se actualizaron las descripciones de los endpoints:
+
+- `GET /productos/`
+- `GET /variantes/`
+
+Se documentaron los filtros, la paginación, la disponibilidad,
+el orden estable y las respuestas HTTP correspondientes.
+
+Comando utilizado:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Se verificó visualmente la documentación en:
+
+http://127.0.0.1:8000/docs
+
+Swagger muestra correctamente los nuevos parámetros y sus
+valores permitidos, conservando el contrato de respuesta.
+
+La revisión fue visual, sin ejecutar operaciones sobre
+la base de datos de desarrollo.
+
+### Verificación final antes del commit
+
+Fecha: 13 de diciembre de 2026.
+
+Tras revisar el código, la documentación y corregir los detalles de formato, se ejecutó nuevamente la suite general de pruebas.
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado obtenido:
+
+`186 passed, 57 skipped, 11 subtests passed in 4.08s`
+
+No se detectaron fallos ni regresiones en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.

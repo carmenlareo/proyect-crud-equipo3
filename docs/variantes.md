@@ -131,8 +131,10 @@ coincidencias devuelve 200 con `[]`. No cambia el formato de respuesta existente
 Activar/desactivar cambia únicamente `activo`: conserva ID, producto, talla,
 color, SKU, stock y pedidos históricos. Repetir el mismo estado devuelve 200
 con ese estado. Una variante inactiva sigue siendo consultable por ID y SKU.
-No se añade DELETE ni se elimina ninguna venta. La disponibilidad para crear
-pedidos pertenece al contrato de pedidos, no a estas consultas.
+No se añade DELETE ni se elimina ninguna venta. El filtro de disponibilidad
+del catálogo se describe en el apartado de la tarea #32. La validación
+definitiva de disponibilidad para crear pedidos pertenece al contrato
+de pedidos.
 
 PATCH admite únicamente `activo` (booleano JSON real). Los campos omitidos
 se conservan. Se rechazan `null` explícitos y campos adicionales, incluido
@@ -233,3 +235,94 @@ Las pruebas concurrentes abren dos peticiones con sesiones distintas, mantienen
 la fila bloqueada y comprueban en pg_stat_activity que ambas esperan realmente
 antes de liberarla. Se prueban dos reposiciones, dos decrementos sin stock para
 ambos y una reposición junto a un ajuste. Las esperas tienen límites de tiempo.
+
+
+## Consultar y paginar catálogo (#32)
+
+El catálogo permite consultar modelos de calzado y sus variantes
+mediante los endpoints existentes, sin duplicar rutas ni modificar
+el formato de respuesta.
+
+### Endpoints de consulta
+
+| Petición | Resultado |
+|---|---|
+| `GET /productos/` | Listado de modelos. |
+| `GET /productos/{id}` | Consulta de un modelo por ID. |
+| `GET /variantes/` | Listado de variantes. |
+| `GET /variantes/{id}` | Consulta de una variante por ID. |
+| `GET /variantes/sku/{sku}` | Consulta de una variante por SKU. |
+
+### Filtros del catálogo
+
+| Parámetro | Descripción |
+|---|---|
+| `producto_id` | Filtra variantes por modelo. |
+| `talla` | Valores permitidos: 36, 37, 38, 39 y 40. |
+| `color` | Valores permitidos: negro, blanco y rojo. |
+| `disponible` | Filtra por disponibilidad. |
+| `activo` | Filtra variantes por estado. |
+| `solo_activas` | Conserva la compatibilidad anterior. |
+
+El listado de productos conserva el filtro `solo_activos`.
+
+Los filtros de variantes pueden combinarse y se aplican antes
+de la paginación.
+
+### Disponibilidad
+
+Una variante se considera disponible cuando se cumplen
+simultáneamente las siguientes condiciones:
+
+- El producto asociado está activo.
+- La variante está activa.
+- El stock es mayor que cero.
+
+`disponible=true` devuelve las variantes disponibles.
+`disponible=false` devuelve las variantes que no cumplen
+alguna de estas condiciones.
+
+Si se omite el parámetro, no se filtra por disponibilidad.
+
+La disponibilidad consultada no garantiza una venta posterior.
+El servicio de pedidos valida nuevamente el estado y las
+existencias al realizar la operación.
+
+### Paginación y orden estable
+
+Se mantiene el contrato de paginación utilizado en clientes,
+productos y variantes:
+
+| Parámetro | Valor por defecto | Restricción |
+|---|---|---|
+| `skip` | 0 | Mayor o igual a 0. |
+| `limit` | 100 | Entre 1 y 200. |
+
+Los resultados se ordenan por ID ascendente.
+La respuesta mantiene el formato de lista JSON.
+Si no existen coincidencias, devuelve HTTP 200 con `[]`.
+
+### Ejemplos de consulta
+
+- `GET /productos/?skip=0&limit=2`
+- `GET /variantes/?producto_id=1`
+- `GET /variantes/?talla=38&color=negro`
+- `GET /variantes/?disponible=true`
+- `GET /variantes/?color=negro&skip=1&limit=1`
+
+Los IDs utilizados en los ejemplos son ilustrativos.
+
+### Precio y stock
+
+El precio pertenece al modelo y es común a todas sus variantes.
+Puede consultarse mediante el producto asociado a `producto_id`.
+
+Cada variante conserva su propio stock, talla, color y SKU.
+No se duplica el precio en la respuesta de variantes ni se
+modifica el esquema de la base de datos.
+
+### Respuestas HTTP
+
+- 200: consulta realizada correctamente.
+- 404: modelo o variante inexistente en una consulta individual.
+- 422: parámetros inválidos o filtros contradictorios.
