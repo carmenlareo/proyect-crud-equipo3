@@ -39,9 +39,9 @@ class ProductoUpdate(BaseModel):
 
     @field_validator("nombre")
     @classmethod
-    def validar_nombre(cls, v: str | None) -> str | None:
+    def validar_nombre(cls, v: str | None) -> str:
         if v is None:
-            return None
+            raise ValueError("El nombre no puede ser nulo")
         limpio = v.strip()
         if not limpio:
             raise ValueError("El nombre del producto no puede estar vacío")
@@ -49,11 +49,18 @@ class ProductoUpdate(BaseModel):
 
     @field_validator("precio")
     @classmethod
-    def validar_precio(cls, v: Decimal | None) -> Decimal | None:
+    def validar_precio(cls, v: Decimal | None) -> Decimal:
         if v is None:
-            return None
+            raise ValueError("El precio no puede ser nulo")
         if v.is_nan() or v <= 0:
             raise ValueError("El precio debe ser mayor que 0")
+        return v
+
+    @field_validator("activo")
+    @classmethod
+    def validar_activo(cls, v: bool | None) -> bool:
+        if v is None:
+            raise ValueError("El estado activo no puede ser nulo")
         return v
 
 

@@ -62,7 +62,27 @@ def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> Product
     return producto
 
 
-@router.patch("/{producto_id}", response_model=ProductoOut)
+@router.patch(
+    "/{producto_id}",
+    response_model=ProductoOut,
+    summary="Actualizar, desactivar o reactivar un modelo",
+    description=(
+        "Permite actualizar parcialmente el precio, la marca "
+        "y la descripción del modelo. "
+        "Con activo=false se desactiva el modelo y con "
+        "activo=true se reactiva. "
+        "Se conservan las variantes, los SKU, el stock "
+        "y el historial de pedidos. "
+        "El nombre del modelo no puede modificarse porque "
+        "forma parte de su identidad y de la generación del SKU. "
+        "Los campos omitidos conservan su valor actual."
+    ),
+    responses={
+        404: {"description": "Producto no encontrado"},
+        409: {"description": "Cambio de nombre del modelo no permitido"},
+        422: {"description": "Datos de actualización inválidos"},
+    },
+)
 def actualizar_producto(
     producto_id: int, datos: ProductoUpdate, db: Session = Depends(get_db)
 ) -> ProductoOut:
