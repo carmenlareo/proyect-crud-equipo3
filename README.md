@@ -11,39 +11,263 @@ Proyecto colaborativo del Bootcamp de Inteligencia Artificial.
 
 ## Zapatería: catálogo y pedidos
 
-API de gestión de clientes, modelos de zapatos, variantes por talla y color, pedidos y existencias. El esquema inicial usa PostgreSQL; la implementación de la API está pendiente.
+API REST desarrollada con FastAPI, SQLAlchemy y PostgreSQL
+para gestionar una tienda de calzado.
+
+Funcionalidades implementadas:
+
+- Registro, consulta y actualización de clientes.
+- Registro, consulta, actualización y desactivación de modelos.
+- Gestión de variantes por talla y color.
+- Generación automática de SKU.
+- Consulta, filtrado y paginación del catálogo.
+- Gestión de existencias, reposiciones y ajustes.
+- Creación, consulta, filtrado y paginación de pedidos.
+- Gestión de estados y cancelación de pedidos.
+- Exportación de pedidos a CSV.
+- Conservación del historial y precios de venta.
+- Documentación interactiva mediante Swagger.
+- Pruebas automatizadas con pytest.
 
 ## Modelo de datos y base de desarrollo
 
 - [Diagrama, diccionario de campos y mantenimiento](docs/modelo-datos/README.md).
 - [Diagrama SVG](docs/modelo-datos/diagrama-zapateria.svg).
-- [Documento HTML responsive](docs/modelo-datos/modelo-zapateria.html) (abrir en un navegador).
+- [Documento HTML responsive](docs/modelo-datos/modelo-zapateria.html).
 - [Crear la base local, cargar ejemplos y comprobar restricciones](database/README.md).
 - [Enunciado original](Enunciado/README.md).
 
-El SQL de inicialización se aplica una sola vez a una base de desarrollo vacía llamada `zapateria_dev`. Cada integrante prepara su base local; no se comparten contraseñas en el código. La carga contiene dos clientes ficticios, tres productos y seis variantes.
+El SQL de inicialización se aplica una sola vez sobre
+una base de desarrollo vacía llamada `zapateria_dev`.
 
-La creación del esquema y las comprobaciones básicas se han realizado en pgAdmin según los resultados comunicados por Iván. La venta, el descuento concurrente de stock y la cancelación necesitan todavía implementación y pruebas de API. El detalle de las comprobaciones y sus límites está en `database/README.md`.
+Cada integrante prepara su propia base local.
+No se comparten contraseñas en el código.
 
-## API REST (FastAPI) — estado actual
+La carga inicial contiene dos clientes ficticios,
+tres modelos y seis variantes.
 
-En este repositorio se ha preparado la estructura del proyecto para implementar la API REST con **FastAPI**, pero **todavía no hay aplicación/endpoint funcional**.
+## Requisitos previos
 
-- No hay endpoints CRUD implementados.
-- No hay documentación Swagger generada todavía (porque la API no está en ejecución).
-- No hay pruebas `pytest` para la API todavía.
+- Git.
+- Python 3.12.
+- PostgreSQL 18.
+- pgAdmin o psql.
+- Una terminal.
+- Visual Studio Code (recomendado).
 
-### Pendientes de implementación
-- CRUD de clientes, modelos y variantes (talla/color).
-- Gestión de pedidos.
-- Gestión de existencias.
-- Descuento concurrente de stock (manejo de concurrencia).
-- Cancelación / devolución y actualización del stock.
-- Añadir y pasar pruebas con `pytest`.
-- Actualizar este README con instrucciones reales de ejecución y Swagger cuando esté listo.
+Entorno de referencia verificado:
 
-## Próximo trabajo
-- Implementar endpoints y lógica de negocio.
-- Conectar la API con PostgreSQL.
-- Completar pedidos y existencias con concurrencia segura.
-- Añadir pruebas y documentar Swagger/comandos reales.
+- Sistema operativo: macOS.
+- Python: 3.12.10.
+- Terminal: zsh.
+
+## Cómo arrancar la API
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/carmenlareo/proyect-crud-equipo3.git
+```
+
+### 2. Entrar en la carpeta del proyecto
+
+```bash
+cd proyect-crud-equipo3
+```
+
+### 3. Seleccionar la rama de integración
+
+```bash
+git switch develop
+```
+
+### 4. Crear el entorno virtual
+
+```bash
+python3 -m venv .venv
+```
+
+### 5. Activar el entorno virtual
+
+En macOS o Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+En Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+### 6. Instalar las dependencias
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Comprobar las dependencias instaladas:
+
+```bash
+python -m pip check
+```
+
+Resultado esperado:
+
+```text
+No broken requirements found.
+```
+
+### 7. Configurar PostgreSQL
+
+Preparar la base de desarrollo y configurar las
+variables de entorno siguiendo la guía:
+
+[Configuración de PostgreSQL](database/README.md).
+
+El archivo `.env` debe permanecer en la raíz del proyecto
+y no debe publicarse en GitHub.
+
+### 8. Iniciar el servidor
+
+Desde la raíz del proyecto, con el entorno virtual activo:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+La API estará disponible en:
+
+http://127.0.0.1:8000
+
+### 9. Abrir Swagger
+
+Abrir en el navegador:
+
+http://127.0.0.1:8000/docs
+
+Swagger permite consultar los endpoints, sus parámetros,
+esquemas y códigos de respuesta, así como ejecutar
+peticiones HTTP.
+
+### 10. Comprobar el funcionamiento de la API
+
+En Swagger:
+
+1. Abrir el apartado Health.
+2. Seleccionar `GET /health`.
+3. Pulsar `Try it out`.
+4. Pulsar `Execute`.
+
+Resultado comprobado:
+
+Código HTTP: `200 OK`.
+
+```json
+{
+  "status": "ok"
+}
+```
+
+Esta operación comprueba que la API responde,
+pero no verifica por sí sola la conexión a PostgreSQL.
+
+### 11. Detener el servidor
+
+En la terminal donde se ejecuta Uvicorn,
+pulsar `Ctrl + C`.
+
+Para salir del entorno virtual:
+
+```bash
+deactivate
+```
+
+## Cómo ejecutar las pruebas
+
+Las pruebas automatizadas utilizan una base PostgreSQL
+independiente llamada `zapateria_test`.
+
+Desde la raíz del proyecto y con el entorno virtual activo:
+
+```bash
+python -m pytest app/tests -q
+```
+
+Resultado comprobado el 14/12/2026:
+
+```text
+237 passed, 87 skipped, 11 subtests passed in 5.79s
+```
+
+Las pruebas omitidas no se consideran verificadas.
+
+La preparación, el aislamiento y las medidas de seguridad
+se explican en:
+
+[Cómo ejecutar las pruebas](docs/pruebas.md).
+
+## Ejemplo de uso
+
+### Consultar variantes disponibles del catálogo
+
+Este ejemplo permite buscar calzado de talla 38,
+color negro y disponible para la venta.
+
+1. Iniciar la API.
+2. Abrir Swagger en http://127.0.0.1:8000/docs.
+3. Buscar el apartado Variantes.
+4. Seleccionar `GET /variantes/`.
+5. Pulsar `Try it out`.
+6. Introducir los siguientes parámetros:
+
+| Parámetro | Valor |
+| --- | --- |
+| skip | 0 |
+| limit | 10 |
+| talla | 38 |
+| color | negro |
+| disponible | true |
+
+Mantener los demás parámetros con sus valores
+predeterminados.
+
+7. Pulsar `Execute`.
+
+Petición equivalente:
+
+```bash
+curl -X GET "http://127.0.0.1:8000/variantes/?skip=0&limit=10&talla=38&color=negro&disponible=true"
+```
+
+Resultado comprobado el 14/12/2026:
+
+Código HTTP: `200 OK`.
+
+```json
+[]
+```
+
+La lista vacía indica que no existen variantes que
+cumplan todos los filtros seleccionados.
+
+Si existen coincidencias, la API devuelve una lista
+de variantes con su identificador, producto, SKU,
+talla, color, stock y estado activo.
+
+Una variante está disponible cuando su modelo está
+activo, la propia variante está activa y su stock
+es mayor que cero.
+
+Esta consulta no modifica los datos de la tienda.
+
+## Documentación adicional
+
+- [Modelo de datos](docs/modelo-datos/README.md).
+- [Configuración de PostgreSQL](database/README.md).
+- [Pruebas automatizadas](docs/pruebas.md).
+- [Gestión de variantes](docs/variantes.md).
+- [Gestión de pedidos](docs/pedidos.md).
+- [Errores HTTP](docs/errores-http.md).
+- [Sistema de logging](docs/logging.md).

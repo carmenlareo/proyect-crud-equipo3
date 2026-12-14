@@ -1,5 +1,55 @@
+#Cómo ejecutar las pruebas
 
-# Pruebas (PostgreSQL aislado)
+## Preparación del entorno de pruebas
+
+Abrir una terminal desde la raíz del proyecto
+`proyect-crud-equipo3`.
+
+Crear el entorno virtual si todavía no existe:
+
+```bash
+python3 -m venv .venv
+```
+
+Activarlo en macOS o Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+En Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Instalar las dependencias:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Comprobar que PostgreSQL está iniciado y que las
+variables de conexión están configuradas en `.env`.
+
+Consultar la guía de configuración:
+
+[Conectar la API a PostgreSQL](../database/README.md#conectar-la-api-a-postgresql).
+
+No es necesario crear manualmente `zapateria_test`
+ni cargar los scripts SQL.
+
+Las fixtures de pytest crean la base de pruebas,
+comprueban su nombre y cargan automáticamente el esquema.
+
+La base `zapateria_test` se elimina y se vuelve a crear
+al comenzar la sesión de pruebas, y se elimina al finalizar.
+
+No almacenar información permanente en esta base ni
+ejecutar varias sesiones de pruebas simultáneamente
+contra la misma instancia de PostgreSQL.
+
+No modificar `DB_NAME` en `.env` para ejecutar los tests.
 
 ## Objetivo
 
@@ -639,3 +689,110 @@ la desactivación, la reactivación, la protección del
 nombre y la conservación del historial.
 
 No se realizaron peticiones de modificación desde Swagger.
+
+## Verificación de Swagger e instalación (tarea 23, issue #23)
+
+Fecha de verificación: 14/12/2026.
+
+### Entorno comprobado
+
+- Sistema operativo: macOS.
+- Python: 3.12.10.
+- Terminal: zsh.
+- Entorno virtual: `.venv`.
+- Base de desarrollo: `zapateria_dev`.
+- Base de pruebas: `zapateria_test`.
+
+### Comprobación de dependencias
+
+```bash
+python -m pip check
+```
+
+Resultado obtenido:
+
+```text
+No broken requirements found.
+```
+
+### Ejecución de la suite general
+
+Desde la raíz del proyecto:
+
+```bash
+python -m pytest app/tests -q
+```
+
+Resultado obtenido:
+
+```text
+237 passed, 87 skipped, 11 subtests passed in 5.79s
+```
+
+- Pruebas superadas: 237.
+- Pruebas omitidas: 87.
+- Subpruebas superadas: 11.
+- Pruebas fallidas: 0.
+
+Las pruebas omitidas no se consideran verificadas.
+El número de pruebas puede variar al incorporar
+nuevas funcionalidades.
+
+### Verificación manual mediante Swagger
+
+| Operación | Código HTTP | Respuesta |
+| --- | --- | --- |
+| GET /health | 200 | `{"status": "ok"}` |
+| GET /variantes/ con filtros | 200 | `[]` |
+
+Filtros utilizados en la consulta del catálogo:
+
+- skip: 0.
+- limit: 10.
+- talla: 38.
+- color: negro.
+- disponible: true.
+
+La respuesta vacía es válida cuando no existen
+variantes que cumplan todos los filtros.
+
+Ambas consultas son de solo lectura.
+
+### Verificación desde un entorno virtual nuevo
+
+Se ha creado un entorno virtual temporal independiente
+del entorno habitual del proyecto.
+
+Se han instalado las dependencias de requirements.txt
+y comprobado la importación de la aplicación.
+
+Comando de pruebas ejecutado:
+
+```bash
+"$TEMP_VENV/bin/python" -m pytest app/tests -q
+```
+
+Resultado obtenido:
+
+```text
+237 passed, 87 skipped, 11 subtests passed in 5.40s
+```
+
+La comprobación se ha realizado utilizando la
+configuración local existente de PostgreSQL.
+
+Comprobaciones adicionales desde el entorno nuevo:
+
+- Instalación de dependencias: correcta.
+- pip check: No broken requirements found.
+- Importación de la aplicación: correcta.
+- Arranque de Uvicorn en el puerto 8001: correcto.
+- Acceso a Swagger: correcto.
+
+Se utilizó el puerto 8001 porque el puerto 8000
+estaba ocupado por otra instancia del servidor.
+
+### Validación pendiente
+
+Queda pendiente la revisión independiente de las
+instrucciones por otro integrante del equipo.

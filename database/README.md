@@ -42,6 +42,102 @@ psql -X -v ON_ERROR_STOP=1 -h localhost -p 5432 -U postgres -d zapateria_dev -f 
 
 `-X` ignora personalizaciones de psql; `ON_ERROR_STOP` detiene el archivo ante un error no controlado; `-d` selecciona la base y `-f` el archivo. En Windows, si psql no está en PATH, puede abrirse SQL Shell o utilizarse su ruta de instalación. La creación de la base es un paso separado.
 
+## Conectar la API a PostgreSQL
+
+La aplicación utiliza SQLAlchemy y psycopg para
+establecer la conexión con PostgreSQL.
+
+La configuración se gestiona mediante Pydantic Settings
+en `app/config/settings.py`.
+
+### Crear el archivo de configuración
+
+Desde la raíz del proyecto, comprobar si existe un
+archivo `.env`. Si ya existe, conservarlo y revisar
+sus valores.
+
+Si no existe, crearlo en la raíz del proyecto,
+junto a `requirements.txt` y `README.md`.
+
+### Variables de entorno
+
+Ejemplo de configuración con valores ficticios:
+
+```dotenv
+APP_NAME=Vico
+APP_ENV=development
+DEBUG=True
+
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=zapateria_dev
+DB_USER=postgres
+DB_PASSWORD=mi_password_local
+```
+
+| Variable | Descripción |
+| --- | --- |
+| APP_NAME | Nombre de la aplicación |
+| APP_ENV | Entorno de ejecución |
+| DEBUG | Modo de depuración |
+| DB_HOST | Servidor de PostgreSQL |
+| DB_PORT | Puerto de conexión |
+| DB_NAME | Nombre de la base de datos |
+| DB_USER | Usuario de PostgreSQL |
+| DB_PASSWORD | Contraseña local del usuario |
+
+Cada integrante debe sustituir los valores ficticios
+por los correspondientes a su instalación.
+
+El archivo `.env` no debe subirse al repositorio.
+
+Para comprobar que Git lo ignora:
+
+```bash
+git check-ignore .env
+```
+
+Resultado comprobado:
+
+```text
+.env
+```
+
+### Comprobar la conexión desde Python
+
+Con PostgreSQL iniciado, el entorno virtual activado
+y desde la raíz del proyecto, ejecutar:
+
+```bash
+python -c "from sqlalchemy import create_engine, text; from app.config.settings import settings; engine = create_engine(settings.DATABASE_URL); conn = engine.connect(); print('Base conectada:', conn.execute(text('SELECT current_database()')).scalar()); conn.close(); engine.dispose()"
+```
+
+Resultado comprobado el 14/12/2026:
+
+```text
+Base conectada: zapateria_dev
+```
+
+Esta comprobación confirma que la aplicación puede
+conectarse a la base de desarrollo mediante su
+configuración real.
+
+La consulta es de solo lectura y no muestra
+las credenciales ni modifica los datos.
+
+### Base de datos de pruebas
+
+Las pruebas automatizadas utilizan una base
+independiente llamada `zapateria_test`.
+
+No es necesario cambiar `DB_NAME` en el archivo
+`.env` para ejecutar las pruebas.
+
+La preparación y las medidas de aislamiento se
+describen en la siguiente guía:
+
+[Cómo ejecutar las pruebas](../docs/pruebas.md).
+
 ## Modelo y reglas
 
 - Clientes: nombre y correo obligatorios, correo único y normalizado; teléfono opcional.
@@ -78,10 +174,48 @@ Iván ha ejecutado el archivo `003_pruebas_restricciones.sql` completo en pgAdmi
 
 Las pruebas revierten las filas y los stocks, pero las secuencias de identidad pueden avanzar. Ejecutarlas solo en una base de desarrollo, sin escrituras concurrentes del equipo.
 
-## Pendiente para la implementación de la API
+## Integración con la API
 
-El esquema no garantiza por sí solo pedidos con al menos una línea, precios copiados desde el catálogo, líneas inmutables ni transiciones válidas de estado. La API debe comprobar cliente y catálogo activos y guardar pedido, detalles y descuento de existencias en una sola transacción, sin sobreventa concurrente.
+La aplicación dispone de endpoints para gestionar
+clientes, modelos, variantes, existencias y pedidos.
 
-Completar no descuenta otra vez. Cancelar solo pedidos pendientes y reponer stock una sola vez requiere una transacción y control de concurrencia. Los reintentos de creación también necesitan una decisión de idempotencia. Reposiciones y ajustes guardan stock actual, sin historial de movimientos.
+La lógica de negocio complementa las restricciones
+del esquema PostgreSQL.
 
-Estos recorridos se implementarán y probarán después. No hay todavía endpoints funcionales, tests de API ni conexión de la aplicación a PostgreSQL verificados.
+La creación de pedidos valida el cliente, el estado
+del catálogo y la disponibilidad de stock.
+
+El precio de venta se conserva en los detalles
+del pedido para mantener el historial.
+
+La API permite desactivar y reactivar modelos
+sin eliminar sus registros históricos.
+
+El cambio de nombre de un modelo existente se
+rechaza para proteger su identidad y la coherencia
+de la generación automática de SKU.
+
+## Verificación de la integración
+
+Comprobaciones realizadas el 14/12/2026:
+
+| Comprobación | Resultado |
+| --- | --- |
+| Conexión a PostgreSQL desde SQLAlchemy | Correcta |
+| Base de desarrollo seleccionada | zapateria_dev |
+| GET /health desde Swagger | HTTP 200 |
+| Consulta filtrada de variantes | HTTP 200 |
+| Pruebas automatizadas superadas | 237 |
+| Pruebas omitidas | 87 |
+| Subpruebas superadas | 11 |
+| Pruebas fallidas | 0 |
+
+Las pruebas omitidas no se consideran verificadas.
+
+Para consultar las instrucciones de arranque:
+
+[README principal](../README.md).
+
+Para ejecutar las pruebas:
+
+[Guía de pruebas](../docs/pruebas.md).
