@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.modelos.producto import Producto
 from app.schemas.producto import ProductoCreate, ProductoUpdate
+from app.utils.exceptions import ConflictoError
 
 
 def crear_producto(db: Session, datos: ProductoCreate) -> Producto:
@@ -51,6 +52,13 @@ def actualizar_producto(
         return None
 
     cambios = datos.model_dump(exclude_unset=True)
+
+    if "nombre" in cambios and cambios["nombre"] != producto.nombre:
+        raise ConflictoError(
+            "No se puede cambiar el nombre del modelo porque "
+            "forma parte de su identidad y de la generación del SKU"
+        )
+
     for campo, valor in cambios.items():
         setattr(producto, campo, valor)
 

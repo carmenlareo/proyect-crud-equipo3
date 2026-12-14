@@ -487,3 +487,155 @@ Pruebas ejecutadas sobre `zapateria_test`:
 - `python -m pytest app/tests -q` — 181 passed, 87 skipped, 11 subtests passed in 30.00s.
 
 Se verificó en Swagger que `GET /pedidos/exportar` muestra los cuatro filtros, documenta las respuestas `200` y `422`, y no expone parámetros de paginación.
+
+
+## Actualizar y desactivar modelos (tarea 13, issue #33)
+
+Fecha de verificación: 14/12/2026.
+
+### Objetivo
+
+Verificar la actualización parcial, desactivación y
+reactivación de modelos de calzado, conservando su
+identidad, variantes, stock e historial de pedidos.
+
+### Reglas de negocio
+
+- El precio debe ser mayor que cero y tener como máximo
+  dos decimales.
+- La marca y la descripción pueden actualizarse o
+  establecerse como nulas.
+- Los campos omitidos conservan su valor anterior.
+- El nombre, el precio y el estado activo no admiten
+  valores nulos explícitos.
+- La desactivación no elimina físicamente el modelo.
+- La reactivación conserva el identificador original.
+- Los modelos inactivos siguen siendo consultables.
+- El filtro `solo_activos=true` excluye los modelos
+  inactivos.
+- Las variantes conservan sus SKU, stock y estado propio.
+- Un modelo inactivo no está disponible para nuevos pedidos.
+- Los pedidos anteriores conservan sus precios históricos.
+- Los nuevos pedidos utilizan el precio vigente del modelo.
+
+### Protección del nombre y generación del SKU
+
+Se revisó la función PostgreSQL `asignar_sku_variante()`
+del archivo `database/001_esquema.sql`.
+
+El nombre del modelo interviene en la generación del SKU:
+
+| Modelo | Prefijo SKU |
+| --- | --- |
+| Zapatilla Sol | SOL |
+| Zapato Terra | TERRA |
+| Bota Luna | LUNA |
+
+Como criterio preventivo, se bloquea el cambio de nombre
+de los modelos existentes mediante HTTP 409.
+
+Se permite enviar nuevamente el mismo nombre.
+
+Antes de permitir renombrados o ampliar el catálogo
+con modelos que necesiten generar variantes, deberá
+revisarse el mapa de códigos SKU y garantizarse la
+conservación de los identificadores históricos.
+
+No se modifica la función SQL en esta tarea.
+
+El criterio de protección del nombre y reactivación
+queda pendiente de ratificación por el equipo.
+
+### Contrato HTTP
+
+Endpoint: `PATCH /productos/{producto_id}`.
+
+| Código | Resultado |
+| --- | --- |
+| 200 | Actualización correcta |
+| 404 | Modelo inexistente |
+| 409 | Cambio de nombre no permitido |
+| 422 | Datos de actualización inválidos |
+
+### Pruebas automatizadas
+
+Archivo: `app/tests/test_productos_actualizacion.py`.
+
+| Grupo de pruebas | Cantidad |
+| --- | ---: |
+| Actualización de datos | 5 |
+| Validaciones de datos | 13 |
+| Protección del nombre | 2 |
+| Desactivación y reactivación | 3 |
+| Conservación de variantes | 1 |
+| Historial de pedidos | 1 |
+| Total | 25 |
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests/test_productos_actualizacion.py -v
+```
+
+Resultado:
+
+```text
+25 passed
+```
+
+### Verificación del historial
+
+Se comprobó el siguiente escenario:
+
+1. Creación de un modelo con precio de 49.90 y stock de 10.
+2. Creación de un pedido de dos unidades por 99.80.
+3. Actualización del precio del modelo a 59.90.
+4. Desactivación del modelo.
+5. Rechazo de nuevos pedidos mediante HTTP 409.
+6. Conservación del stock de 8 unidades.
+7. Reactivación del mismo modelo.
+8. Creación de un nuevo pedido por 119.80.
+9. Conservación del importe histórico de 99.80.
+10. Verificación del stock final de 6 unidades.
+
+### Suite general
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado:
+
+```text
+237 passed, 87 skipped, 11 subtests passed in 9.42s
+```
+
+- Pruebas superadas: 237.
+- Pruebas omitidas: 87.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+
+Las pruebas se ejecutaron sobre `zapateria_test`,
+sin limpiar ni modificar `zapateria_dev`.
+
+No se detectaron regresiones en las pruebas ejecutadas.
+Las pruebas omitidas no se consideran verificadas.
+
+### Verificación de Swagger
+
+Se inició la aplicación mediante:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Se verificó visualmente la documentación en
+`http://127.0.0.1:8000/docs`.
+
+El endpoint PATCH documenta la actualización parcial,
+la desactivación, la reactivación, la protección del
+nombre y la conservación del historial.
+
+No se realizaron peticiones de modificación desde Swagger.
