@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.utils.exceptions import ConflictoError
 from app.modelos.cliente import Cliente
 from app.schemas.cliente import ClienteCreate, ClienteUpdate
 
@@ -16,9 +17,14 @@ def crear_cliente(db: Session, datos: ClienteCreate) -> Cliente:
     db.add(cliente)
     try:
         db.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise ValueError("Ya existe un cliente con ese email o los datos incumplen restricciones")
+        # Solo la restricción del email identifica este conflicto concreto.
+        diagnostic = getattr(exc.orig, "diag", None)
+        if (getattr(exc.orig, "sqlstate", None) == "23505"
+                and getattr(diagnostic, "constraint_name", None) == "clientes_email_key"):
+            raise ConflictoError("Ya existe un cliente con ese email") from None
+        raise
     db.refresh(cliente)
     return cliente
 
@@ -55,9 +61,14 @@ def actualizar_cliente(
 
     try:
         db.commit()
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        raise ValueError("Error de integridad al actualizar el cliente (posible email duplicado)")
+        # Solo la restricción del email identifica este conflicto concreto.
+        diagnostic = getattr(exc.orig, "diag", None)
+        if (getattr(exc.orig, "sqlstate", None) == "23505"
+                and getattr(diagnostic, "constraint_name", None) == "clientes_email_key"):
+            raise ConflictoError("Ya existe un cliente con ese email") from None
+        raise
     db.refresh(cliente)
     return cliente
 

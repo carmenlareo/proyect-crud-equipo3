@@ -8,15 +8,26 @@ from app.services import cliente_service
 router = APIRouter(prefix="/clientes", tags=["Clientes"])
 
 
-@router.post("/", response_model=ClienteOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/", response_model=ClienteOut, status_code=status.HTTP_201_CREATED,
+    summary="Registrar cliente",
+    description="Registra un cliente con nombre y email válidos; el teléfono es opcional.",
+    responses={409: {"description": "Ya existe un cliente con ese correo electrónico."}},
+)
 def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)) -> ClienteOut:
-    try:
-        return cliente_service.crear_cliente(db, datos)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return cliente_service.crear_cliente(db, datos)
 
 
-@router.get("/", response_model=list[ClienteOut])
+@router.get(
+    "/",
+    response_model=list[ClienteOut],
+    summary="Listar clientes",
+    description=(
+        "Devuelve clientes ordenados por ID ascendente. Incluye activos e "
+        "inactivos por defecto; usa solo_activos=true para filtrar los activos. "
+        "skip debe ser >= 0 y limit debe estar entre 1 y 200."
+    ),
+)
 def listar_clientes(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
@@ -28,29 +39,56 @@ def listar_clientes(
     )
 
 
-@router.get("/{cliente_id}", response_model=ClienteOut)
+@router.get(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    summary="Consultar cliente por ID",
+    responses={404: {"description": "Cliente no encontrado"}},
+)
 def obtener_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOut:
     cliente = cliente_service.obtener_cliente(db, cliente_id)
     if cliente is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Cliente no encontrado",
+        )
     return cliente
 
 
-@router.patch("/{cliente_id}", response_model=ClienteOut)
+@router.patch(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    summary="Actualizar o reactivar cliente",
+    description=(
+        'Actualiza los campos enviados. El correo se normaliza. '
+        'Para reactivar un cliente, envía {"activo": true}.'
+    ),
+    responses={
+        404: {"description": "Cliente no encontrado"},
+        409: {"description": "El correo ya está en uso"},
+        422: {"description": "Datos inválidos"},
+    },
+)
 def actualizar_cliente(
     cliente_id: int, datos: ClienteUpdate, db: Session = Depends(get_db)
 ) -> ClienteOut:
-    try:
-        cliente = cliente_service.actualizar_cliente(db, cliente_id, datos)
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    cliente = cliente_service.actualizar_cliente(db, cliente_id, datos)
 
     if cliente is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Cliente no encontrado")
     return cliente
 
 
-@router.delete("/{cliente_id}", response_model=ClienteOut)
+@router.delete(
+    "/{cliente_id}",
+    response_model=ClienteOut,
+    summary="Desactivar cliente",
+    description=(
+        "Desactiva el cliente sin borrar su registro ni sus pedidos. "
+        'Puede reactivarse mediante PATCH con {"activo": true}.'
+    ),
+    responses={404: {"description": "Cliente no encontrado"}},
+)
 def desactivar_cliente(cliente_id: int, db: Session = Depends(get_db)) -> ClienteOut:
     cliente = cliente_service.desactivar_cliente(db, cliente_id)
     if cliente is None:

@@ -101,6 +101,48 @@ sesiones de pruebas sobre la misma base de datos.
 La base `zapateria_test` es desechable y no debe utilizarse
 para almacenar información permanente.
 
+## Consultar y paginar clientes
+
+`GET /clientes/` devuelve los clientes en orden ascendente por ID.
+
+- `skip`: desplazamiento; por defecto `0`, mínimo `0`.
+- `limit`: tamaño de página; por defecto `100`, entre `1` y `200`.
+- `solo_activos`: por defecto `false`, incluye activos e inactivos. Con `true`, devuelve solo los activos.
+
+`GET /clientes/{cliente_id}` devuelve el cliente solicitado o `404` si no existe.
+
+Pruebas de esta tarea:
+
+```bash
+python -m pytest app/tests/test_clientes_consulta.py -q
+python -m pytest app/tests -q
+```
+
+Resultados comprobados:
+
+- `python -m pytest app/tests/test_clientes_consulta.py -q` — 7 passed in 3.20s.
+- `python -m pytest app/tests -q` — 85 passed, 28 skipped, 11 subtests passed in 12.82s.
+
+## Actualizar y desactivar clientes
+
+`PATCH /clientes/{cliente_id}` actualiza solo los campos enviados. Normaliza el correo y devuelve `404` si el cliente no existe, `409` si el correo ya pertenece a otro cliente y `422` si los datos no son válidos.
+
+`DELETE /clientes/{cliente_id}` desactiva al cliente marcándolo como inactivo; conserva su registro y sus pedidos. Para reactivarlo, usa `PATCH /clientes/{cliente_id}` con `{"activo": true}`. El filtro `solo_activos=true` lo excluye mientras está desactivado y vuelve a mostrarlo tras reactivarlo.
+
+Swagger documenta los códigos `404`, `409` y `422` del `PATCH`, y el `404` del `DELETE`.
+
+Pruebas ejecutadas:
+
+```bash
+python -m pytest app/tests/test_clientes.py -q
+python -m pytest app/tests -q
+```
+
+Resultados comprobados:
+
+- `python -m pytest app/tests/test_clientes.py -q` — 11 passed.
+- `python -m pytest app/tests -q` — 92 passed, 28 skipped, 11 subtests passed in 15.37s.
+
 ## Archivos relacionados
 
 - `app/tests/conftest.py`
@@ -130,3 +172,470 @@ tarea afecta exclusivamente a la infraestructura de pruebas.
 
 La revisión fue visual, sin ejecutar operaciones sobre
 la base de datos de desarrollo.
+
+
+## Registro de clientes
+
+El endpoint `POST /clientes/` registra clientes y devuelve `201`. Normaliza el email; si ya existe, devuelve `409`. Un email inválido o un nombre vacío devuelve `422`. El teléfono es opcional.
+
+Swagger: iniciar la API con `python -m uvicorn app.main:app --reload` y abrir `/docs`. Se comprobaron las respuestas `201`, `409` y `422`.
+
+Pruebas, ejecutadas sobre `zapateria_test`:
+
+- `python -m pytest app/tests/test_clientes.py -q` — 4 pruebas aprobadas.
+- `python -m pytest app/tests -q` — 26 pruebas aprobadas, comprobado el 6 de diciembre de 2026.
+
+## Registro de modelos de calzado (tarea 11, issue #31)
+
+El endpoint `POST /productos/` permite registrar modelos de calzado y devuelve `201 Created`.
+
+El nombre y el precio son obligatorios. El precio debe ser positivo y admite hasta dos decimales. La marca y la descripción son opcionales. El producto está activo por defecto.
+
+El catálogo inicial incluye Zapatilla Sol, Zapato Terra y Bota Luna.
+
+### Limitación del mapa de SKU
+
+El registro de productos no restringe los nombres al catálogo inicial. Sin embargo, el trigger de generación de SKU únicamente contempla los prefijos SOL, TERRA y LUNA.
+
+Para crear variantes de modelos adicionales, será necesario ampliar el mapa de SKU del trigger en PostgreSQL.
+
+### Pruebas realizadas
+
+Las pruebas se ejecutaron sobre `zapateria_test`, sin modificar los datos de `zapateria_dev`.
+
+Comando ejecutado:
+
+`python -m pytest app/tests/test_productos.py -v`
+
+Resultado obtenido:
+
+`22 passed in 1.21s`
+
+- Pruebas superadas: 22.
+- Pruebas fallidas: 0.
+- Fecha: 9 de diciembre de 2026.
+
+Se comprobó el registro válido, los campos opcionales, las validaciones, el catálogo inicial, la normalización del nombre y la persistencia en PostgreSQL.
+
+### Verificación de Swagger
+
+Se actualizó la descripción del endpoint de registro de productos, incluyendo la limitación del mapa de SKU.
+
+Comando utilizado:
+
+`python -m uvicorn app.main:app --reload`
+
+Se verificó visualmente la documentación en http://127.0.0.1:8000/docs, sin ejecutar operaciones sobre la base de datos de desarrollo.
+
+### Verificación de integración con el proyecto
+
+Se ejecutó la suite general de pruebas para comprobar la compatibilidad de los cambios con las funcionalidades existentes.
+
+Comando ejecutado:
+
+`python -m pytest app/tests -v`
+
+Resultado obtenido:
+
+`100 passed, 28 skipped, 11 subtests passed in 2.08s`
+
+- Pruebas recopiladas: 128.
+- Pruebas superadas: 100.
+- Pruebas omitidas: 28.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+- Tiempo de ejecución: 2.08 segundos.
+- Fecha: 9 de diciembre de 2026.
+
+Las 22 pruebas de registro de productos se superaron también durante la ejecución general. Las pruebas omitidas no se consideran verificadas en esta ejecución.
+
+### Verificación posterior a la integración con develop
+
+Tras incorporar los últimos cambios de `develop` a la rama `valentina`, se ejecutó nuevamente la suite general de pruebas.
+
+Comando ejecutado:
+
+`python -m pytest app/tests -v`
+
+Resultado obtenido:
+
+`155 passed, 57 skipped, 11 subtests passed in 3.14s`
+
+- Pruebas totales: 212.
+- Pruebas superadas: 155.
+- Pruebas omitidas: 57.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+- Tiempo de ejecución: 3.14 segundos.
+- Fecha: 9 de diciembre de 2026.
+
+La integración se realizó sin conflictos y no se detectaron fallos en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
+
+
+## Consultar y paginar catálogo (tarea 12, issue #32)
+
+Se ampliaron los endpoints existentes de consulta del catálogo
+sin duplicar rutas ni modificar el formato de respuesta.
+
+Se incorporaron los filtros de talla, color y disponibilidad
+al listado de variantes, manteniendo los filtros anteriores.
+
+La paginación conserva el contrato utilizado en clientes:
+skip, limit y orden estable por ID ascendente.
+
+### Pruebas realizadas
+
+Las pruebas se ejecutaron sobre `zapateria_test`, sin modificar
+los datos de `zapateria_dev`.
+
+Archivos de pruebas incorporados:
+
+- `app/tests/test_productos_consulta.py`
+- `app/tests/test_variantes_consulta.py`
+
+Comandos ejecutados:
+
+```bash
+python -m pytest app/tests/test_productos_consulta.py -v
+python -m pytest app/tests/test_variantes_consulta.py -v
+```
+
+Resultados obtenidos:
+
+- Consulta de productos: 8 passed.
+- Consulta de variantes: 23 passed.
+- Total de pruebas nuevas superadas: 31.
+- Pruebas fallidas: 0.
+- Fecha: 11 de diciembre de 2026.
+
+### Casos comprobados
+
+- Listado vacío de productos y variantes.
+- Consulta individual por ID.
+- Consulta de variantes por SKU.
+- Recursos inexistentes.
+- Filtros por modelo, talla y color.
+- Filtros combinados.
+- Variantes disponibles y no disponibles.
+- Validación de parámetros incorrectos.
+- Paginación y orden estable.
+- Aplicación de filtros antes de paginar.
+- Compatibilidad con los filtros de estado existentes.
+- Rechazo de filtros contradictorios.
+- Precio común por modelo y stock independiente por variante.
+
+### Verificación conjunta de las tareas 11 y 12
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests/test_productos.py app/tests/test_productos_consulta.py app/tests/test_variantes_consulta.py -v
+```
+
+Resultado obtenido:
+
+`53 passed`
+
+- Registro de productos: 22 pruebas.
+- Consulta de productos: 8 pruebas.
+- Consulta de variantes: 23 pruebas.
+- Pruebas fallidas: 0.
+
+### Verificación de integración con el proyecto
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado obtenido:
+
+`186 passed, 57 skipped, 11 subtests passed`
+
+- Pruebas totales: 243.
+- Pruebas superadas: 186.
+- Pruebas omitidas: 57.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+- Fecha: 11 de diciembre de 2026.
+
+No se detectaron regresiones en las pruebas ejecutadas.
+Las pruebas omitidas no se consideran verificadas.
+
+### Verificación de Swagger
+
+Se actualizaron las descripciones de los endpoints:
+
+- `GET /productos/`
+- `GET /variantes/`
+
+Se documentaron los filtros, la paginación, la disponibilidad,
+el orden estable y las respuestas HTTP correspondientes.
+
+Comando utilizado:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Se verificó visualmente la documentación en:
+
+http://127.0.0.1:8000/docs
+
+Swagger muestra correctamente los nuevos parámetros y sus
+valores permitidos, conservando el contrato de respuesta.
+
+La revisión fue visual, sin ejecutar operaciones sobre
+la base de datos de desarrollo.
+
+### Verificación final antes del commit
+
+Fecha: 13 de diciembre de 2026.
+
+Tras revisar el código, la documentación y corregir los detalles de formato, se ejecutó nuevamente la suite general de pruebas.
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado obtenido:
+
+`186 passed, 57 skipped, 11 subtests passed in 4.08s`
+
+No se detectaron fallos ni regresiones en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
+
+### Verificación posterior a la integración con develop
+
+Fecha: 13 de diciembre de 2026.
+
+Se integraron los últimos cambios de `origin/develop` en la rama `valentina`.
+
+Durante la integración se produjo un conflicto de contenido en `docs/pruebas.md`, que se resolvió conservando la documentación de ambas ramas. También se corrigió el cierre de un bloque de código Markdown.
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado obtenido:
+
+`212 passed, 87 skipped, 11 subtests passed in 5.81s`
+
+- Pruebas totales: 299.
+- Pruebas superadas: 212.
+- Pruebas omitidas: 87.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+
+Las pruebas se ejecutaron sobre `zapateria_test`. No se detectaron fallos ni regresiones en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
+
+## Consulta de pedidos e importes
+
+`GET /pedidos/` devuelve los pedidos con el cliente, los detalles y el importe total. Si no hay pedidos, devuelve una lista vacía.
+
+`GET /pedidos/{pedido_id}` devuelve el pedido solicitado o `404` si no existe. Cada detalle incluye la variante y el precio unitario histórico. El subtotal se calcula con ese precio y la cantidad; el total es la suma de los subtotales. Los importes se expresan con dos decimales.
+
+Se comprobó que cambiar el precio actual del producto después de crear el pedido no modifica los importes históricos del pedido.
+
+Prueba ejecutada:
+
+```text
+python -m pytest app/tests/test_pedidos.py -q
+3 passed
+```
+
+## Filtrar y paginar pedidos
+
+`GET /pedidos/` permite filtrar los pedidos y paginar los resultados.
+
+Parámetros opcionales:
+
+- `cliente_id`: ID positivo del cliente.
+- `estado`: `pendiente`, `completado` o `cancelado`.
+- `fecha_desde` y `fecha_hasta`: fechas ISO 8601 con zona horaria. Ambos límites son inclusivos y `fecha_desde` no puede ser posterior a `fecha_hasta`.
+
+Parámetros de paginación:
+
+- `skip`: desplazamiento; por defecto `0`, mínimo `0`.
+- `limit`: tamaño de página; por defecto `100`, entre `1` y `200`.
+
+Los resultados se ordenan por fecha de creación e ID descendentes. La respuesta incluye `items`, `total`, `skip` y `limit`. `total` cuenta las coincidencias que cumplen los filtros antes de aplicar la paginación. Los parámetros inválidos devuelven `422`; sin coincidencias, `items` es una lista vacía y `total` es `0`.
+
+Pruebas ejecutadas:
+
+- `python -m pytest app/tests/test_pedidos.py -q` — 5 passed.
+- `python -m pytest app/tests -q` — 160 passed, 57 skipped, 11 subtests passed in 26.34s.
+
+Se comprobó en Swagger que `GET /pedidos/` muestra los seis parámetros y el esquema `{items, total, skip, limit}`.
+
+
+## Exportar pedidos a CSV (issue #44)
+
+`GET /pedidos/exportar` descarga todos los pedidos que coinciden con los filtros de cliente, estado y fechas. La exportación ignora `skip` y `limit`, por lo que incluye todas las coincidencias filtradas.
+
+El CSV contiene las columnas `id`, `fecha_creacion`, `cliente`, `estado` y `total`. Se genera en UTF-8 con BOM, con tipo HTTP `text/csv; charset=utf-8` y nombre de descarga `pedidos.csv`. Si no hay coincidencias, devuelve el archivo con la cabecera y sin filas. Los parámetros inválidos devuelven `422`.
+
+La escritura escapa los valores CSV y antepone una comilla simple a los nombres de cliente que podrían interpretarse como fórmulas en una hoja de cálculo.
+
+Pruebas ejecutadas sobre `zapateria_test`:
+
+- `python -m pytest app/tests/test_pedidos.py -q` — 8 passed.
+- `python -m pytest app/tests -q` — 181 passed, 87 skipped, 11 subtests passed in 30.00s.
+
+Se verificó en Swagger que `GET /pedidos/exportar` muestra los cuatro filtros, documenta las respuestas `200` y `422`, y no expone parámetros de paginación.
+
+
+## Actualizar y desactivar modelos (tarea 13, issue #33)
+
+Fecha de verificación: 14/12/2026.
+
+### Objetivo
+
+Verificar la actualización parcial, desactivación y
+reactivación de modelos de calzado, conservando su
+identidad, variantes, stock e historial de pedidos.
+
+### Reglas de negocio
+
+- El precio debe ser mayor que cero y tener como máximo
+  dos decimales.
+- La marca y la descripción pueden actualizarse o
+  establecerse como nulas.
+- Los campos omitidos conservan su valor anterior.
+- El nombre, el precio y el estado activo no admiten
+  valores nulos explícitos.
+- La desactivación no elimina físicamente el modelo.
+- La reactivación conserva el identificador original.
+- Los modelos inactivos siguen siendo consultables.
+- El filtro `solo_activos=true` excluye los modelos
+  inactivos.
+- Las variantes conservan sus SKU, stock y estado propio.
+- Un modelo inactivo no está disponible para nuevos pedidos.
+- Los pedidos anteriores conservan sus precios históricos.
+- Los nuevos pedidos utilizan el precio vigente del modelo.
+
+### Protección del nombre y generación del SKU
+
+Se revisó la función PostgreSQL `asignar_sku_variante()`
+del archivo `database/001_esquema.sql`.
+
+El nombre del modelo interviene en la generación del SKU:
+
+| Modelo | Prefijo SKU |
+| --- | --- |
+| Zapatilla Sol | SOL |
+| Zapato Terra | TERRA |
+| Bota Luna | LUNA |
+
+Como criterio preventivo, se bloquea el cambio de nombre
+de los modelos existentes mediante HTTP 409.
+
+Se permite enviar nuevamente el mismo nombre.
+
+Antes de permitir renombrados o ampliar el catálogo
+con modelos que necesiten generar variantes, deberá
+revisarse el mapa de códigos SKU y garantizarse la
+conservación de los identificadores históricos.
+
+No se modifica la función SQL en esta tarea.
+
+El criterio de protección del nombre y reactivación
+queda pendiente de ratificación por el equipo.
+
+### Contrato HTTP
+
+Endpoint: `PATCH /productos/{producto_id}`.
+
+| Código | Resultado |
+| --- | --- |
+| 200 | Actualización correcta |
+| 404 | Modelo inexistente |
+| 409 | Cambio de nombre no permitido |
+| 422 | Datos de actualización inválidos |
+
+### Pruebas automatizadas
+
+Archivo: `app/tests/test_productos_actualizacion.py`.
+
+| Grupo de pruebas | Cantidad |
+| --- | ---: |
+| Actualización de datos | 5 |
+| Validaciones de datos | 13 |
+| Protección del nombre | 2 |
+| Desactivación y reactivación | 3 |
+| Conservación de variantes | 1 |
+| Historial de pedidos | 1 |
+| Total | 25 |
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests/test_productos_actualizacion.py -v
+```
+
+Resultado:
+
+```text
+25 passed
+```
+
+### Verificación del historial
+
+Se comprobó el siguiente escenario:
+
+1. Creación de un modelo con precio de 49.90 y stock de 10.
+2. Creación de un pedido de dos unidades por 99.80.
+3. Actualización del precio del modelo a 59.90.
+4. Desactivación del modelo.
+5. Rechazo de nuevos pedidos mediante HTTP 409.
+6. Conservación del stock de 8 unidades.
+7. Reactivación del mismo modelo.
+8. Creación de un nuevo pedido por 119.80.
+9. Conservación del importe histórico de 99.80.
+10. Verificación del stock final de 6 unidades.
+
+### Suite general
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado:
+
+```text
+237 passed, 87 skipped, 11 subtests passed in 9.42s
+```
+
+- Pruebas superadas: 237.
+- Pruebas omitidas: 87.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+
+Las pruebas se ejecutaron sobre `zapateria_test`,
+sin limpiar ni modificar `zapateria_dev`.
+
+No se detectaron regresiones en las pruebas ejecutadas.
+Las pruebas omitidas no se consideran verificadas.
+
+### Verificación de Swagger
+
+Se inició la aplicación mediante:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Se verificó visualmente la documentación en
+`http://127.0.0.1:8000/docs`.
+
+El endpoint PATCH documenta la actualización parcial,
+la desactivación, la reactivación, la protección del
+nombre y la conservación del historial.
+
+No se realizaron peticiones de modificación desde Swagger.
