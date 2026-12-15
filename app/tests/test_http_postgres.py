@@ -17,6 +17,8 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import NullPool
 from fastapi.testclient import TestClient
 
+from app.api.dependencies import get_current_user
+from app.modelos.usuario import Usuario
 from app.config.settings import settings
 from app.main import app
 
@@ -43,8 +45,9 @@ class PostgresHttpTests(unittest.TestCase):
             conn.execute(sql.SQL('CREATE SCHEMA {}').format(sql.Identifier(cls.schema)))
             cls.created=True
             conn.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(cls.schema)))
-            script=Path(__file__).resolve().parents[2]/'database/001_esquema.sql'
-            conn.execute(script.read_text(encoding='utf-8'),prepare=False)
+            database_dir=Path(__file__).resolve().parents[2]/'database'
+            for filename in ('001_esquema.sql', '004_usuarios.sql', '005_sqlcliente_usuario.sql'):
+                conn.execute((database_dir/filename).read_text(encoding='utf-8'),prepare=False)
         url=URL.create('postgresql+psycopg',username=settings.DB_USER,password=settings.DB_PASSWORD,
                        host=settings.DB_HOST,port=settings.DB_PORT,database='zapateria_test')
         cls.engine=create_engine(url,echo=False,hide_parameters=True,poolclass=NullPool,
@@ -65,14 +68,25 @@ class PostgresHttpTests(unittest.TestCase):
     def setUp(self):
         with self.engine.begin() as conn:
             self.assertEqual(conn.execute(text('SELECT current_database(),current_schema()')).one(),('zapateria_test',self.schema))
-            for table in ('detalles_pedido','pedidos','variantes','productos','clientes'):
+            for table in ('detalles_pedido','pedidos','variantes','productos','clientes','usuarios'):
                 conn.execute(text('DELETE FROM '+table))
+        # Business-rule checks use a synthetic administrator. Tests of real
+        # authentication must remove this override explicitly.
+        self.saved_overrides=app.dependency_overrides.copy()
+        self.addCleanup(self.restore_overrides)
+        admin=Usuario(id=1, email='admin.test@example.com', nombre='Admin Test',
+                      password_hash='unused', rol='admin', activo=True)
+        app.dependency_overrides[get_current_user]=lambda: admin
         self.patch=patch('app.config.config.SessionLocal',self.factory)
         self.patch.start()
         self.addCleanup(self.patch.stop)
         self.client=TestClient(app,raise_server_exceptions=False)
         self.client.__enter__()
         self.addCleanup(lambda:self.client.__exit__(None,None,None))
+
+    def restore_overrides(self):
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(self.saved_overrides)
 
     def customer(self,email='prueba@example.com'):
         response=self.client.post('/clientes/',json={'nombre':'Persona ficticia','email':email})

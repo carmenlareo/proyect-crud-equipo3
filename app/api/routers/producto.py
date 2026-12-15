@@ -33,7 +33,21 @@ def crear_producto(datos: ProductoCreate, db: Session = Depends(get_db)) -> Prod
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
-@router.get("/", response_model=list[ProductoOut])
+@router.get(
+    "/",
+    response_model=list[ProductoOut],
+    summary="Listar modelos de calzado",
+    description=(
+        "Devuelve los modelos de calzado ordenados por ID ascendente. "
+        "Permite paginar mediante skip y limit. "
+        "Por defecto incluye modelos activos e inactivos. "
+        "Con solo_activos=true devuelve únicamente los activos. "
+        "El precio es común a todas las variantes de un modelo."
+    ),
+    responses={
+        422: {"description": "Parámetros de consulta inválidos"},
+    },
+)
 def listar_productos(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
@@ -57,6 +71,23 @@ def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> Product
     "/{producto_id}",
     response_model=ProductoOut,
     dependencies=[Depends(require_roles("admin"))],
+    summary="Actualizar, desactivar o reactivar un modelo",
+    description=(
+        "Permite actualizar parcialmente el precio, la marca "
+        "y la descripción del modelo. "
+        "Con activo=false se desactiva el modelo y con "
+        "activo=true se reactiva. "
+        "Se conservan las variantes, los SKU, el stock "
+        "y el historial de pedidos. "
+        "El nombre del modelo no puede modificarse porque "
+        "forma parte de su identidad y de la generación del SKU. "
+        "Los campos omitidos conservan su valor actual."
+    ),
+    responses={
+        404: {"description": "Producto no encontrado"},
+        409: {"description": "Cambio de nombre del modelo no permitido"},
+        422: {"description": "Datos de actualización inválidos"},
+    },
 )
 def actualizar_producto(
     producto_id: int, datos: ProductoUpdate, db: Session = Depends(get_db)

@@ -1,3 +1,7 @@
+import csv
+from io import StringIO
+from fastapi.responses import Response
+
 # app/api/routers/pedido.py
 from datetime import datetime
 
@@ -91,6 +95,88 @@ def listar_pedidos(
         estado=estado,
         fecha_desde=fecha_desde,
         fecha_hasta=fecha_hasta,
+    )
+
+
+def _proteger_formula_csv(valor: str) -> str:
+    if valor.lstrip().startswith(("=", "+", "-", "@")):
+        return f"'{valor}"
+    return valor
+
+
+@router.get(
+    "/exportar",
+    response_class=Response,
+    response_model=None,
+    dependencies=[Depends(require_roles("admin", "usuario"))],
+    summary="Exportar pedidos a CSV",
+    description=(
+        "Descarga los pedidos permitidos para el usuario actual que coinciden con los filtros de cliente, "
+        "estado y fechas. No aplica skip ni limit. El archivo pedidos.csv se "
+        "genera en UTF-8 con BOM e incluye las columnas id, fecha_creacion, "
+        "cliente, estado y total histórico."
+    ),
+    responses={
+        200: {
+            "description": "Archivo CSV descargable",
+            "content": {
+                "text/csv": {
+                    "schema": {"type": "string", "format": "binary"}
+                }
+            },
+        },
+        422: {"description": "Parámetros de consulta inválidos"},
+    },
+)
+def exportar_pedidos_csv(
+    cliente_id: int | None = Query(default=None, gt=0),
+    estado: EstadoPedido | None = None,
+    fecha_desde: datetime | None = None,
+    fecha_hasta: datetime | None = None,
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> Response:
+    fechas = (fecha_desde, fecha_hasta)
+    if any(fecha is not None and fecha.utcoffset() is None for fecha in fechas):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Las fechas deben incluir zona horaria",
+        )
+    if fecha_desde is not None and fecha_hasta is not None and fecha_desde > fecha_hasta:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="fecha_desde no puede ser posterior a fecha_hasta",
+        )
+
+    pedidos = pedido_service.listar_pedidos_para_exportar(
+        db,
+        current_user=current_user,
+        cliente_id=cliente_id,
+        estado=estado,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
+    )
+
+    archivo = StringIO(newline="")
+    writer = csv.writer(archivo)
+    writer.writerow(["id", "fecha_creacion", "cliente", "estado", "total"])
+
+    for pedido in pedidos:
+        datos = PedidoOut.model_validate(pedido)
+        writer.writerow(
+            [
+                datos.id,
+                datos.fecha_creacion.isoformat(),
+                _proteger_formula_csv(datos.cliente.nombre),
+                datos.estado,
+                f"{datos.total:.2f}",
+            ]
+        )
+
+    return Response(
+        content=archivo.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="pedidos.csv"'},
     )
 
 

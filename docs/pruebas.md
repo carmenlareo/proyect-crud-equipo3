@@ -271,6 +271,168 @@ Resultado obtenido:
 
 La integración se realizó sin conflictos y no se detectaron fallos en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
 
+
+## Consultar y paginar catálogo (tarea 12, issue #32)
+
+Se ampliaron los endpoints existentes de consulta del catálogo
+sin duplicar rutas ni modificar el formato de respuesta.
+
+Se incorporaron los filtros de talla, color y disponibilidad
+al listado de variantes, manteniendo los filtros anteriores.
+
+La paginación conserva el contrato utilizado en clientes:
+skip, limit y orden estable por ID ascendente.
+
+### Pruebas realizadas
+
+Las pruebas se ejecutaron sobre `zapateria_test`, sin modificar
+los datos de `zapateria_dev`.
+
+Archivos de pruebas incorporados:
+
+- `app/tests/test_productos_consulta.py`
+- `app/tests/test_variantes_consulta.py`
+
+Comandos ejecutados:
+
+```bash
+python -m pytest app/tests/test_productos_consulta.py -v
+python -m pytest app/tests/test_variantes_consulta.py -v
+```
+
+Resultados obtenidos:
+
+- Consulta de productos: 8 passed.
+- Consulta de variantes: 23 passed.
+- Total de pruebas nuevas superadas: 31.
+- Pruebas fallidas: 0.
+- Fecha: 11 de diciembre de 2026.
+
+### Casos comprobados
+
+- Listado vacío de productos y variantes.
+- Consulta individual por ID.
+- Consulta de variantes por SKU.
+- Recursos inexistentes.
+- Filtros por modelo, talla y color.
+- Filtros combinados.
+- Variantes disponibles y no disponibles.
+- Validación de parámetros incorrectos.
+- Paginación y orden estable.
+- Aplicación de filtros antes de paginar.
+- Compatibilidad con los filtros de estado existentes.
+- Rechazo de filtros contradictorios.
+- Precio común por modelo y stock independiente por variante.
+
+### Verificación conjunta de las tareas 11 y 12
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests/test_productos.py app/tests/test_productos_consulta.py app/tests/test_variantes_consulta.py -v
+```
+
+Resultado obtenido:
+
+`53 passed`
+
+- Registro de productos: 22 pruebas.
+- Consulta de productos: 8 pruebas.
+- Consulta de variantes: 23 pruebas.
+- Pruebas fallidas: 0.
+
+### Verificación de integración con el proyecto
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado obtenido:
+
+`186 passed, 57 skipped, 11 subtests passed`
+
+- Pruebas totales: 243.
+- Pruebas superadas: 186.
+- Pruebas omitidas: 57.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+- Fecha: 11 de diciembre de 2026.
+
+No se detectaron regresiones en las pruebas ejecutadas.
+Las pruebas omitidas no se consideran verificadas.
+
+### Verificación de Swagger
+
+Se actualizaron las descripciones de los endpoints:
+
+- `GET /productos/`
+- `GET /variantes/`
+
+Se documentaron los filtros, la paginación, la disponibilidad,
+el orden estable y las respuestas HTTP correspondientes.
+
+Comando utilizado:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Se verificó visualmente la documentación en:
+
+http://127.0.0.1:8000/docs
+
+Swagger muestra correctamente los nuevos parámetros y sus
+valores permitidos, conservando el contrato de respuesta.
+
+La revisión fue visual, sin ejecutar operaciones sobre
+la base de datos de desarrollo.
+
+### Verificación final antes del commit
+
+Fecha: 13 de diciembre de 2026.
+
+Tras revisar el código, la documentación y corregir los detalles de formato, se ejecutó nuevamente la suite general de pruebas.
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado obtenido:
+
+`186 passed, 57 skipped, 11 subtests passed in 4.08s`
+
+No se detectaron fallos ni regresiones en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
+
+### Verificación posterior a la integración con develop
+
+Fecha: 13 de diciembre de 2026.
+
+Se integraron los últimos cambios de `origin/develop` en la rama `valentina`.
+
+Durante la integración se produjo un conflicto de contenido en `docs/pruebas.md`, que se resolvió conservando la documentación de ambas ramas. También se corrigió el cierre de un bloque de código Markdown.
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado obtenido:
+
+`212 passed, 87 skipped, 11 subtests passed in 5.81s`
+
+- Pruebas totales: 299.
+- Pruebas superadas: 212.
+- Pruebas omitidas: 87.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+
+Las pruebas se ejecutaron sobre `zapateria_test`. No se detectaron fallos ni regresiones en las pruebas ejecutadas. Las pruebas omitidas no se consideran verificadas.
+
 ## Consulta de pedidos e importes
 
 `GET /pedidos/` devuelve los pedidos con el cliente, los detalles y el importe total. Si no hay pedidos, devuelve una lista vacía.
@@ -284,6 +446,7 @@ Prueba ejecutada:
 ```text
 python -m pytest app/tests/test_pedidos.py -q
 3 passed
+```
 
 ## Filtrar y paginar pedidos
 
@@ -308,3 +471,213 @@ Pruebas ejecutadas:
 - `python -m pytest app/tests -q` — 160 passed, 57 skipped, 11 subtests passed in 26.34s.
 
 Se comprobó en Swagger que `GET /pedidos/` muestra los seis parámetros y el esquema `{items, total, skip, limit}`.
+
+
+## Exportar pedidos a CSV (issue #44)
+
+`GET /pedidos/exportar` descarga todos los pedidos que coinciden con los filtros de cliente, estado y fechas. La exportación ignora `skip` y `limit`, por lo que incluye todas las coincidencias filtradas.
+
+El CSV contiene las columnas `id`, `fecha_creacion`, `cliente`, `estado` y `total`. Se genera en UTF-8 con BOM, con tipo HTTP `text/csv; charset=utf-8` y nombre de descarga `pedidos.csv`. Si no hay coincidencias, devuelve el archivo con la cabecera y sin filas. Los parámetros inválidos devuelven `422`.
+
+La escritura escapa los valores CSV y antepone una comilla simple a los nombres de cliente que podrían interpretarse como fórmulas en una hoja de cálculo.
+
+Pruebas ejecutadas sobre `zapateria_test`:
+
+- `python -m pytest app/tests/test_pedidos.py -q` — 8 passed.
+- `python -m pytest app/tests -q` — 181 passed, 87 skipped, 11 subtests passed in 30.00s.
+
+Se verificó en Swagger que `GET /pedidos/exportar` muestra los cuatro filtros, documenta las respuestas `200` y `422`, y no expone parámetros de paginación.
+
+
+## Actualizar y desactivar modelos (tarea 13, issue #33)
+
+Fecha de verificación: 14/12/2026.
+
+### Objetivo
+
+Verificar la actualización parcial, desactivación y
+reactivación de modelos de calzado, conservando su
+identidad, variantes, stock e historial de pedidos.
+
+### Reglas de negocio
+
+- El precio debe ser mayor que cero y tener como máximo
+  dos decimales.
+- La marca y la descripción pueden actualizarse o
+  establecerse como nulas.
+- Los campos omitidos conservan su valor anterior.
+- El nombre, el precio y el estado activo no admiten
+  valores nulos explícitos.
+- La desactivación no elimina físicamente el modelo.
+- La reactivación conserva el identificador original.
+- Los modelos inactivos siguen siendo consultables.
+- El filtro `solo_activos=true` excluye los modelos
+  inactivos.
+- Las variantes conservan sus SKU, stock y estado propio.
+- Un modelo inactivo no está disponible para nuevos pedidos.
+- Los pedidos anteriores conservan sus precios históricos.
+- Los nuevos pedidos utilizan el precio vigente del modelo.
+
+### Protección del nombre y generación del SKU
+
+Se revisó la función PostgreSQL `asignar_sku_variante()`
+del archivo `database/001_esquema.sql`.
+
+El nombre del modelo interviene en la generación del SKU:
+
+| Modelo | Prefijo SKU |
+| --- | --- |
+| Zapatilla Sol | SOL |
+| Zapato Terra | TERRA |
+| Bota Luna | LUNA |
+
+Como criterio preventivo, se bloquea el cambio de nombre
+de los modelos existentes mediante HTTP 409.
+
+Se permite enviar nuevamente el mismo nombre.
+
+Antes de permitir renombrados o ampliar el catálogo
+con modelos que necesiten generar variantes, deberá
+revisarse el mapa de códigos SKU y garantizarse la
+conservación de los identificadores históricos.
+
+No se modifica la función SQL en esta tarea.
+
+El criterio de protección del nombre y reactivación
+queda pendiente de ratificación por el equipo.
+
+### Contrato HTTP
+
+Endpoint: `PATCH /productos/{producto_id}`.
+
+| Código | Resultado |
+| --- | --- |
+| 200 | Actualización correcta |
+| 404 | Modelo inexistente |
+| 409 | Cambio de nombre no permitido |
+| 422 | Datos de actualización inválidos |
+
+### Pruebas automatizadas
+
+Archivo: `app/tests/test_productos_actualizacion.py`.
+
+| Grupo de pruebas | Cantidad |
+| --- | ---: |
+| Actualización de datos | 5 |
+| Validaciones de datos | 13 |
+| Protección del nombre | 2 |
+| Desactivación y reactivación | 3 |
+| Conservación de variantes | 1 |
+| Historial de pedidos | 1 |
+| Total | 25 |
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests/test_productos_actualizacion.py -v
+```
+
+Resultado:
+
+```text
+25 passed
+```
+
+### Verificación del historial
+
+Se comprobó el siguiente escenario:
+
+1. Creación de un modelo con precio de 49.90 y stock de 10.
+2. Creación de un pedido de dos unidades por 99.80.
+3. Actualización del precio del modelo a 59.90.
+4. Desactivación del modelo.
+5. Rechazo de nuevos pedidos mediante HTTP 409.
+6. Conservación del stock de 8 unidades.
+7. Reactivación del mismo modelo.
+8. Creación de un nuevo pedido por 119.80.
+9. Conservación del importe histórico de 99.80.
+10. Verificación del stock final de 6 unidades.
+
+### Suite general
+
+Comando ejecutado:
+
+```bash
+python -m pytest app/tests -v
+```
+
+Resultado:
+
+```text
+237 passed, 87 skipped, 11 subtests passed in 9.42s
+```
+
+- Pruebas superadas: 237.
+- Pruebas omitidas: 87.
+- Pruebas fallidas: 0.
+- Subpruebas superadas: 11.
+
+Las pruebas se ejecutaron sobre `zapateria_test`,
+sin limpiar ni modificar `zapateria_dev`.
+
+No se detectaron regresiones en las pruebas ejecutadas.
+Las pruebas omitidas no se consideran verificadas.
+
+### Verificación de Swagger
+
+Se inició la aplicación mediante:
+
+```bash
+python -m uvicorn app.main:app --reload
+```
+
+Se verificó visualmente la documentación en
+`http://127.0.0.1:8000/docs`.
+
+El endpoint PATCH documenta la actualización parcial,
+la desactivación, la reactivación, la protección del
+nombre y la conservación del historial.
+
+No se realizaron peticiones de modificación desde Swagger.
+
+## Integración de usuarios, catálogo y exportación CSV (PR #87)
+
+La exportación CSV conserva los filtros, el BOM UTF-8 y los importes históricos.
+Ahora exige autenticación y aplica el mismo filtro de propietario que el listado:
+el administrador puede consultar todos los pedidos y el usuario solo los asociados
+a su ficha. El recuento de la paginación utiliza ese mismo filtro.
+
+Las pruebas nuevas del catálogo usan `admin_client`; el cliente sin autenticar
+se conserva para comprobar respuestas 401. Las pruebas PostgreSQL optativas cargan
+001, 004 y 005 dentro de un esquema temporal exclusivo, sin limpiar `public` ni
+borrar bases existentes. La comprobación específica del CSV utiliza JWT reales,
+usuarios ficticios y confirma que prevalece el rol almacenado en PostgreSQL.
+
+Pruebas unitarias de la integración:
+
+```bash
+python -m pytest --noconftest -p no:cacheprovider -q app/tests/test_logger.py app/tests/test_http_errors.py app/tests/test_variante_create.py app/tests/test_variante_lifecycle.py app/tests/test_stock.py app/tests/test_pedido_create.py app/tests/test_pedido_estado.py app/tests/test_pedidos_cancelar.py app/tests/test_pedidos_exportar_permisos.py
+```
+
+Comprobación PostgreSQL específica del CSV (requiere configuración local y
+`JWT_SECRET_KEY`; activar `RUN_HTTP_POSTGRES=1` en la terminal):
+
+```bash
+python -m unittest app.tests.test_pedidos_exportar_postgres -v
+```
+
+Resultados observados durante la integración: 132 pruebas unitarias y 11
+subpruebas; 64 pruebas de catálogo/pedidos con fixtures externas aisladas;
+90 ejecuciones PostgreSQL, incluidas comprobaciones base repetidas por herencia.
+No se ejecutó la suite general con las fixtures que borran `zapateria_test`.
+No se aplicaron migraciones a `zapateria_dev`.
+
+### Riesgo previo pendiente de corregir
+
+En `crear_pedido`, vincular automáticamente una ficha sin propietario a cualquier
+usuario que indique su ID permite que ese usuario vea los pedidos anteriores de
+esa ficha. Se reprodujo con datos ficticios: creación del pedido 201 y lectura
+del pedido previo 200. Este comportamiento ya existe en la rama original de la
+PR #87; resolver los conflictos no lo corrige. Antes de integrar para uso real,
+debe autorizarse la vinculación mediante una comprobación de identidad o una
+acción administrativa y añadirse una prueba de rechazo de la apropiación.

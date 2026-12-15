@@ -92,6 +92,40 @@ def crear_pedido(
         raise
 
 
+def _filtros_pedidos(
+    cliente_id: int | None,
+    estado: str | None,
+    fecha_desde: datetime | None,
+    fecha_hasta: datetime | None,
+    current_user: Usuario | None = None,
+) -> list:
+    filtros = []
+    if current_user is not None and not _es_admin(current_user):
+        filtros.append(Pedido.cliente.has(Cliente.usuario_id == current_user.id))
+    if cliente_id is not None:
+        filtros.append(Pedido.cliente_id == cliente_id)
+    if estado is not None:
+        filtros.append(Pedido.estado == estado)
+    if fecha_desde is not None:
+        filtros.append(Pedido.fecha_creacion >= fecha_desde)
+    if fecha_hasta is not None:
+        filtros.append(Pedido.fecha_creacion <= fecha_hasta)
+    return filtros
+
+
+def _consulta_pedidos():
+    return (
+        select(Pedido)
+        .options(
+            selectinload(Pedido.cliente),
+            selectinload(Pedido.detalles)
+            .selectinload(DetallePedido.variante)
+            .selectinload(Variante.producto),
+        )
+        .order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc())
+    )
+
+
 def listar_pedidos(
     db: Session,
     current_user: Usuario | None = None,
@@ -102,45 +136,24 @@ def listar_pedidos(
     fecha_desde: datetime | None = None,
     fecha_hasta: datetime | None = None,
 ) -> PedidoPagina:
-    filtros = []
-    join_cliente = False
-
-    if current_user is not None and not _es_admin(current_user):
-        join_cliente = True
-        filtros.append(Cliente.usuario_id == current_user.id)
-
-    if cliente_id is not None:
-        filtros.append(Pedido.cliente_id == cliente_id)
-    if estado is not None:
-        filtros.append(Pedido.estado == estado)
-    if fecha_desde is not None:
-        filtros.append(Pedido.fecha_creacion >= fecha_desde)
-    if fecha_hasta is not None:
-        filtros.append(Pedido.fecha_creacion <= fecha_hasta)
-
-    count_stmt = select(func.count(Pedido.id))
-    if join_cliente:
-        count_stmt = count_stmt.join(Cliente, Pedido.cliente_id == Cliente.id)
-    total = db.scalar(count_stmt.where(*filtros)) or 0
-
-    stmt = select(Pedido).options(
-        selectinload(Pedido.cliente),
-        selectinload(Pedido.detalles)
-        .selectinload(DetallePedido.variante)
-        .selectinload(Variante.producto),
-    )
-    if join_cliente:
-        stmt = stmt.join(Cliente, Pedido.cliente_id == Cliente.id)
-
-    stmt = (
-        stmt.where(*filtros)
-        .order_by(Pedido.fecha_creacion.desc(), Pedido.id.desc())
-        .offset(skip)
-        .limit(limit)
-    )
+    filtros = _filtros_pedidos(cliente_id, estado, fecha_desde, fecha_hasta, current_user)
+    total = db.scalar(select(func.count(Pedido.id)).where(*filtros)) or 0
+    stmt = _consulta_pedidos().where(*filtros).offset(skip).limit(limit)
     items = list(db.scalars(stmt).all())
-
     return PedidoPagina(items=items, total=total, skip=skip, limit=limit)
+
+
+def listar_pedidos_para_exportar(
+    db: Session,
+    current_user: Usuario | None = None,
+    cliente_id: int | None = None,
+    estado: str | None = None,
+    fecha_desde: datetime | None = None,
+    fecha_hasta: datetime | None = None,
+) -> list[Pedido]:
+    filtros = _filtros_pedidos(cliente_id, estado, fecha_desde, fecha_hasta, current_user)
+    stmt = _consulta_pedidos().where(*filtros)
+    return list(db.scalars(stmt).all())
 
 
 def obtener_pedido(

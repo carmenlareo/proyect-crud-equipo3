@@ -3,7 +3,15 @@ from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_roles
 from app.config.config import get_db
-from app.schemas.variante import AjusteStock, ReposicionStock, VarianteCreate, VarianteOut, VarianteUpdate
+from app.schemas.variante import (
+    AjusteStock,
+    ColorPermitido,
+    ReposicionStock,
+    TallaPermitida,
+    VarianteCreate,
+    VarianteOut,
+    VarianteUpdate,
+)
 from app.services import variante_service
 
 router = APIRouter(prefix="/variantes", tags=["Variantes"])
@@ -35,10 +43,23 @@ def crear_variante(datos: VarianteCreate, db: Session = Depends(get_db)) -> Vari
 @router.get(
     "/",
     response_model=list[VarianteOut],
-    summary="Listar variantes por estado",
-    description="Sin filtro de estado devuelve todas. activo=true: activas; "
-    "activo=false: inactivas. Conserva solo_activas por compatibilidad.",
-    responses={422: {"description": "Filtros contradictorios o parámetros inválidos"}},
+    summary="Consultar y paginar variantes de calzado",
+    description=(
+        "Devuelve las variantes ordenadas por ID ascendente. "
+        "Permite filtrar por modelo (producto_id), talla, "
+        "color, estado y disponibilidad. "
+        "Una variante está disponible cuando el modelo y "
+        "la variante están activos y su stock es mayor que cero. "
+        "Los filtros se aplican antes de la paginación. "
+        "Sin filtros devuelve todas las variantes. "
+        "Conserva solo_activas por compatibilidad. "
+        "El precio se consulta en el modelo asociado."
+    ),
+    responses={
+        422: {
+            "description": "Filtros contradictorios o parámetros inválidos"
+        },
+    },
 )
 def listar_variantes(
     skip: int = Query(default=0, ge=0),
@@ -46,6 +67,22 @@ def listar_variantes(
     producto_id: int | None = None,
     solo_activas: bool = False,
     activo: bool | None = Query(default=None, description="true: activas; false: inactivas"),
+    talla: TallaPermitida | None = Query(
+        default=None,
+        description="Filtrar por talla del 36 al 40",
+    ),
+    color: ColorPermitido | None = Query(
+        default=None,
+        description="Filtrar por color: negro, blanco o rojo",
+    ),
+    disponible: bool | None = Query(
+        default=None,
+        description=(
+            "true: variantes disponibles; "
+            "false: variantes no disponibles. "
+            "Sin valor devuelve ambas."
+        ),
+    ),
     db: Session = Depends(get_db),
 ) -> list[VarianteOut]:
     if solo_activas and activo is False:
@@ -57,6 +94,9 @@ def listar_variantes(
         producto_id=producto_id,
         solo_activas=solo_activas,
         activo=activo,
+        talla=talla,
+        color=color,
+        disponible=disponible,
     )
 
 

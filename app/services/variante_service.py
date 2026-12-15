@@ -1,11 +1,18 @@
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
 
 from app.utils.exceptions import ConflictoError, RecursoNoEncontradoError
 from app.modelos.producto import Producto
 from app.modelos.variante import Variante
-from app.schemas.variante import MAX_STOCK, VarianteCreate, VarianteOut, VarianteUpdate
+from app.schemas.variante import (
+    MAX_STOCK,
+    ColorPermitido,
+    TallaPermitida,
+    VarianteCreate,
+    VarianteOut,
+    VarianteUpdate,
+)
 
 
 def crear_variante(db: Session, datos: VarianteCreate) -> Variante:
@@ -39,6 +46,9 @@ def listar_variantes(
     producto_id: int | None = None,
     solo_activas: bool = False,
     activo: bool | None = None,
+    talla: TallaPermitida | None = None,
+    color: ColorPermitido | None = None,
+    disponible: bool | None = None,
 ) -> list[Variante]:
     stmt = select(Variante)
     if producto_id is not None:
@@ -47,6 +57,21 @@ def listar_variantes(
         stmt = stmt.where(Variante.activo.is_(activo))
     elif solo_activas:
         stmt = stmt.where(Variante.activo.is_(True))
+    if talla is not None:
+        stmt = stmt.where(Variante.talla == talla)
+    if color is not None:
+        stmt = stmt.where(Variante.color == color)
+    if disponible is not None:
+        stmt = stmt.join(Variante.producto)
+        condicion_disponible = and_(
+            Producto.activo.is_(True),
+            Variante.activo.is_(True),
+            Variante.stock > 0,
+        )
+        if disponible:
+            stmt = stmt.where(condicion_disponible)
+        else:
+            stmt = stmt.where(~condicion_disponible)
     stmt = stmt.order_by(Variante.id.asc()).offset(skip).limit(limit)
     return list(db.scalars(stmt).all())
 

@@ -210,3 +210,19 @@ def client() -> Generator[TestClient, None, None]:
         # Restaurar las dependencias originales.
         fastapi_app.dependency_overrides.clear()
         fastapi_app.dependency_overrides.update(original_overrides)
+
+@pytest.fixture
+def admin_client(client: TestClient) -> Generator[TestClient, None, None]:
+    """Authenticated client for business-rule tests; no real user is inserted."""
+    from app.api.dependencies import get_current_user
+    from app.modelos.usuario import Usuario
+
+    saved = fastapi_app.dependency_overrides.copy()
+    admin = Usuario(id=1, email="admin.test@example.com", nombre="Admin Test",
+                    password_hash="unused", rol="admin", activo=True)
+    fastapi_app.dependency_overrides[get_current_user] = lambda: admin
+    try:
+        yield client
+    finally:
+        fastapi_app.dependency_overrides.clear()
+        fastapi_app.dependency_overrides.update(saved)
