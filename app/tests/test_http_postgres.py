@@ -46,7 +46,7 @@ class PostgresHttpTests(unittest.TestCase):
             cls.created=True
             conn.execute(sql.SQL('SET search_path TO {}').format(sql.Identifier(cls.schema)))
             database_dir=Path(__file__).resolve().parents[2]/'database'
-            for filename in ('001_esquema.sql', '004_usuarios.sql', '005_sqlcliente_usuario.sql'):
+            for filename in ('001_esquema.sql', '004_usuarios.sql', '005_sqlcliente_usuario.sql', '006_cache_catalogo.sql'):
                 conn.execute((database_dir/filename).read_text(encoding='utf-8'),prepare=False)
         url=URL.create('postgresql+psycopg',username=settings.DB_USER,password=settings.DB_PASSWORD,
                        host=settings.DB_HOST,port=settings.DB_PORT,database='zapateria_test')

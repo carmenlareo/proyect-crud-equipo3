@@ -700,3 +700,17 @@ python -m pytest --noconftest -p no:cacheprovider -q app/tests/test_pedido_propi
 Los casos PostgreSQL están en `test_pedidos_exportar_postgres.py`; usar el
 comando optativo anterior con `RUN_HTTP_POSTGRES=1`, nunca la suite general para
 estas comprobaciones aisladas. No se modificó `zapateria_dev`.
+
+## Entregas #49 y #50: permisos y catálogo cacheado
+
+Matriz de acceso, alta de ficha propia y comandos: [permisos.md](permisos.md).
+Instalación opcional, revisión transaccional, recuperación y medida de consultas:
+[cache.md](cache.md). Los comandos usan --noconftest o unittest para evitar las
+fixtures que recrean la base de pruebas.
+
+Validación conjunta: 225 pruebas unitarias/regresión y 11 subpruebas, 97
+ejecuciones PostgreSQL con doble de Redis y 20 con Redis real (incluyen checks
+base heredados). La medida distingue SELECT del catálogo de SELECT técnicos:
+2 lecturas idénticas pasan de 2 a 1 SELECT del catálogo, pero los SELECT totales
+pasan de 2 a 3 por la comprobación de revisión. No se afirma una mejora de latencia.
+No se ejecutó la suite general destructiva ni se modificó zapateria_dev.

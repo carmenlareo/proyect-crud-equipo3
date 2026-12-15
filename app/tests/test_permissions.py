@@ -102,3 +102,13 @@ def test_regular_user_cannot_register_customer_for_another_email(context):
         email='persona@example.com', rol='usuario', activo=True, password_hash='unused')
     assert client.post('/clientes/', json={'nombre': 'Otra', 'email': 'otra@example.com'}).status_code == 403
     session.add.assert_not_called()
+
+
+def test_swagger_documents_protected_operation_errors():
+    schema = app.openapi()
+    for path, method in [('/clientes/', 'get'), ('/productos/', 'post'),
+                         ('/variantes/', 'post'), ('/pedidos/exportar', 'get')]:
+        operation = schema['paths'][path][method]
+        assert operation.get('security')
+        assert '401' in operation['responses']
+        assert '403' in operation['responses']

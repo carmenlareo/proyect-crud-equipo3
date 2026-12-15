@@ -1,3 +1,5 @@
+from pydantic import TypeAdapter
+from app.services.catalog_cache import CatalogCache, get_catalog_cache, read_catalog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -52,16 +54,20 @@ def listar_productos(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
     solo_activos: bool = False,
+    catalog: CatalogCache | None = Depends(get_catalog_cache),
     db: Session = Depends(get_db),
 ) -> list[ProductoOut]:
-    return producto_service.listar_productos(
-        db, skip=skip, limit=limit, solo_activos=solo_activos
-    )
+    return read_catalog(catalog, db, 'productos',
+        {'skip': skip, 'limit': limit, 'solo_activos': solo_activos},
+        TypeAdapter(list[ProductoOut]),
+        lambda: producto_service.listar_productos(db, skip=skip, limit=limit, solo_activos=solo_activos))
 
 
 @router.get("/{producto_id}", response_model=ProductoOut)
-def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> ProductoOut:
-    producto = producto_service.obtener_producto(db, producto_id)
+def obtener_producto(producto_id: int, db: Session = Depends(get_db),
+                     catalog: CatalogCache | None = Depends(get_catalog_cache)) -> ProductoOut:
+    producto = read_catalog(catalog, db, 'producto', {'id': producto_id},
+        TypeAdapter(ProductoOut | None), lambda: producto_service.obtener_producto(db, producto_id))
     if producto is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Producto no encontrado")
     return producto

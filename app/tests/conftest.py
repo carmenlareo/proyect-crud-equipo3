@@ -98,6 +98,7 @@ def _init_schema() -> None:
         db_dir / "001_esquema.sql",
         db_dir / "004_usuarios.sql",
         db_dir / "005_sqlcliente_usuario.sql",
+        db_dir / "006_cache_catalogo.sql",
     ]
 
     for sql_path in sql_files:

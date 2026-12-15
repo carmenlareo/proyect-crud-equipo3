@@ -4,8 +4,8 @@
 
 Dos roles almacenados: `admin` y `usuario`. Cliente es la ficha de negocio
 vinculada a una cuenta, no un tercer rol. No hay acceso de empleado. Esta
-matriz conserva los roles de la implementación de Carmen; requiere validación
-del equipo antes de dar #49 por cerrada.
+matriz conserva los roles de la implementación de Carmen y la estructura
+confirmada por Iván: admin y usuario; cliente es la ficha vinculada.
 
 | Operación | Sin sesión | Usuario activo | Administrador activo |
 |---|---|---|---|
@@ -53,5 +53,5 @@ Preparar variables privadas en el entorno. Las pruebas optativas crean su propio
 esquema de zapateria_test y solo limpian ese esquema; no ejecutar junto con las
 fixtures generales que borran la base. No se modifica zapateria_dev.
 
-Resultados: 76 pruebas unitarias seleccionadas y 11 subpruebas; 25 ejecuciones
+Resultados: 77 pruebas unitarias seleccionadas y 11 subpruebas; 25 ejecuciones
 PostgreSQL de permisos y propiedad superadas, incluidas comprobaciones base heredadas.
