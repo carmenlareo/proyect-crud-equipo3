@@ -27,6 +27,8 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
     responses={
+        401: {"description": "Se requiere una cuenta activa y un token válido"},
+        403: {"description": "Rol sin permiso o recurso de otro usuario"},
         404: {"description": "Recurso no encontrado"},
         409: {"description": "Duplicado o conflicto con los datos existentes"},
         422: {"description": "Datos de entrada no válidos"},
