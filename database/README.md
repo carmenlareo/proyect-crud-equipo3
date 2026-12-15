@@ -85,3 +85,11 @@ El esquema no garantiza por sí solo pedidos con al menos una línea, precios co
 Completar no descuenta otra vez. Cancelar solo pedidos pendientes y reponer stock una sola vez requiere una transacción y control de concurrencia. Los reintentos de creación también necesitan una decisión de idempotencia. Reposiciones y ajustes guardan stock actual, sin historial de movimientos.
 
 Estos recorridos se implementarán y probarán después. No hay todavía endpoints funcionales, tests de API ni conexión de la aplicación a PostgreSQL verificados.
+
+## Caché opcional: revisión técnica del catálogo
+
+El script incremental `006_cache_catalogo.sql` se aplica una sola vez cuando se
+quiera activar Redis. Añade una tabla técnica y triggers transaccionales; no
+elimina ni modifica filas de clientes, catálogo o pedidos. No ejecutar 001
+otra vez sobre una base existente. Con CACHE_ENABLED=false no es necesario
+para arrancar la API. Instalación, funcionamiento y pruebas: [docs/cache.md](../docs/cache.md).

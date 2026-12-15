@@ -5,6 +5,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api.routes import router
+from app.config.config import SessionLocal
+from app.config.cache import CacheSettings
+from app.services.cache import create_cache
+from app.services.catalog_cache import CatalogCache, REVISION_SQL
 from app.utils.exceptions import registrar_exception_handlers
 from app.utils.logger import configure_logging, get_logger
 
@@ -14,10 +18,18 @@ logger = get_logger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     configure_logging()
-    logger.info("API iniciada")
+    catalog = CatalogCache(create_cache(CacheSettings()))
     try:
+        if catalog.cache.enabled:
+            # Explicit installation is required; startup never creates/alters tables.
+            with SessionLocal() as db:
+                db.execute(REVISION_SQL).one()
+        app.state.catalog_cache = catalog
+        logger.info("API iniciada")
         yield
     finally:
+        catalog.close()
+        app.state.catalog_cache = None
         logger.info("API detenida")
 
 

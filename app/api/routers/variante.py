@@ -1,3 +1,5 @@
+from pydantic import TypeAdapter
+from app.services.catalog_cache import CatalogCache, get_catalog_cache, read_catalog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
@@ -83,21 +85,15 @@ def listar_variantes(
             "Sin valor devuelve ambas."
         ),
     ),
+    catalog: CatalogCache | None = Depends(get_catalog_cache),
     db: Session = Depends(get_db),
 ) -> list[VarianteOut]:
     if solo_activas and activo is False:
         raise HTTPException(status_code=422, detail="solo_activas=true contradice activo=false")
-    return variante_service.listar_variantes(
-        db,
-        skip=skip,
-        limit=limit,
-        producto_id=producto_id,
-        solo_activas=solo_activas,
-        activo=activo,
-        talla=talla,
-        color=color,
-        disponible=disponible,
-    )
+    parameters = dict(skip=skip, limit=limit, producto_id=producto_id,
+        solo_activas=solo_activas, activo=activo, talla=talla, color=color, disponible=disponible)
+    return read_catalog(catalog, db, 'variantes', parameters, TypeAdapter(list[VarianteOut]),
+        lambda: variante_service.listar_variantes(db, **parameters))
 
 
 @router.get(
@@ -107,8 +103,10 @@ def listar_variantes(
     description="Coincidencia exacta y sensible a mayúsculas. Incluye variantes inactivas.",
     responses={404: {"description": "SKU inexistente"}},
 )
-def obtener_variante_por_sku(sku: str, db: Session = Depends(get_db)) -> VarianteOut:
-    variante = variante_service.obtener_variante_por_sku(db, sku)
+def obtener_variante_por_sku(sku: str, db: Session = Depends(get_db),
+                     catalog: CatalogCache | None = Depends(get_catalog_cache)) -> VarianteOut:
+    variante = read_catalog(catalog, db, 'variante_sku', {'sku': sku},
+        TypeAdapter(VarianteOut | None), lambda: variante_service.obtener_variante_por_sku(db, sku))
     if variante is None:
         raise HTTPException(status_code=404, detail="Variante no encontrada")
     return variante
@@ -120,8 +118,10 @@ def obtener_variante_por_sku(sku: str, db: Session = Depends(get_db)) -> Variant
     summary="Consultar variante por ID, incluso inactiva",
     responses={404: {"description": "Variante inexistente"}},
 )
-def obtener_variante(variante_id: int, db: Session = Depends(get_db)) -> VarianteOut:
-    variante = variante_service.obtener_variante(db, variante_id)
+def obtener_variante(variante_id: int, db: Session = Depends(get_db),
+                     catalog: CatalogCache | None = Depends(get_catalog_cache)) -> VarianteOut:
+    variante = read_catalog(catalog, db, 'variante', {'variante_id': variante_id},
+        TypeAdapter(VarianteOut | None), lambda: variante_service.obtener_variante(db, variante_id))
     if variante is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Variante no encontrada")
     return variante
