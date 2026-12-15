@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Usuarios, Clientes y Pedidos · Relación</title>
+  <style>
+    :root {
+      --ink: #172b42;
+      --muted: #526579;
+      --line: #d7e1eb;
+      --bg: #f1f5f9;
+      --accent: #087f73;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.55 system-ui, Arial, sans-serif;
+    }
+    header {
+      background: #102c3e;
+      color: #fff;
+      padding: 32px 24px;
+      border-bottom: 5px solid #16a692;
+    }
+    header h1 { margin: 6px 0 8px; font-size: 28px; }
+    header p { margin: 0; color: #d0e1ec; }
+    .eyebrow {
+      font-size: 12px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: #91ded2;
+      font-weight: 700;
+    }
+    main { max-width: 1180px; margin: 28px auto; padding: 0 20px 48px; }
+    .card-box {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 22px;
+      margin-bottom: 22px;
+    }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; font-size: 14px; }
+    .badge {
+      font: 700 11px system-ui;
+      background: #e7eef5;
+      border-radius: 5px;
+      padding: 2px 6px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .entity {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .entity-head { padding: 14px 16px; color: #fff; }
+    .entity-head h2 { margin: 0; font-size: 19px; }
+    .entity-head p { margin: 3px 0 0; font-size: 13px; opacity: .92; }
+    .u-head { background: #334155; }
+    .c-head { background: #087f73; }
+    .p-head { background: #2463b3; }
+    ul { list-style: none; margin: 0; padding: 8px 14px; }
+    li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #e5ecf2;
+      font-size: 14px;
+    }
+    li:last-child { border-bottom: 0; }
+    .type { color: var(--muted); font-size: 12px; text-align: right; }
+    .rel-note {
+      background: #eef7f5;
+      border-left: 4px solid var(--accent);
+      padding: 14px 16px;
+      border-radius: 0 8px 8px 0;
+      font-size: 14px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid #e5ecf2; text-align: left; }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Issue 27 · Relación Usuario ↔ Cliente ↔ Pedido</div>
+    <h1>Usuarios, Clientes y Pedidos</h1>
+    <p>Un usuario puede tener como máximo una ficha de cliente (1 a 0..1), y cada cliente puede tener cero o muchos pedidos.</p>
+  </header>
+
+  <main>
+    <section class="card-box">
+      <div class="legend">
+        <span><b class="badge">PK</b> Clave primaria</span>
+        <span><b class="badge">FK</b> Clave foránea</span>
+        <span><b class="badge">UK</b> Valor único</span>
+      </div>
+
+      <div class="grid">
+        <article class="entity">
+          <div class="entity-head u-head">
+            <h2>Usuarios</h2>
+            <p>Cuenta de acceso y rol</p>
+          </div>
+          <ul>
+            <li><span><b class="badge">PK</b> <code>id</code></span><span class="type">BIGINT</span></li>
+            <li><span><b class="badge">UK</b> <code>email</code></span><span class="type">VARCHAR</span></li>
+            <li><span><b class="badge">·</b> <code>rol</code></span><span class="type">admin | usuario</span></li>
+            <li><span><b class="badge">·</b> <code>activo</code></span><span class="type">BOOLEAN</span></li>
+          </ul>
+        </article>
+
+        <article class="entity">
+          <div class="entity-head c-head">
+            <h2>Clientes</h2>
+            <p>Ficha comercial del comprador</p>
+          </div>
+          <ul>
+            <li><span><b class="badge">PK</b> <code>id</code></span><span class="type">BIGINT</span></li>
+            <li><span><b class="badge">·</b> <code>nombre</code></span><span class="type">VARCHAR(120)</span></li>
+            <li><span><b class="badge">UK</b> <code>email</code></span><span class="type">VARCHAR(254)</span></li>
+            <li><span><b class="badge">·</b> <code>telefono</code></span><span class="type">VARCHAR(30)</span></li>
+            <li><span><b class="badge">·</b> <code>activo</code></span><span class="type">BOOLEAN</span></li>
+            <li><span><b class="badge">FK·UK</b> <code>usuario_id</code></span><span class="type">BIGINT (nullable)</span></li>
+          </ul>
+        </article>
+
+        <article class="entity">
+          <div class="entity-head p-head">
+            <h2>Pedidos</h2>
+            <p>Cabecera de compra</p>
+          </div>
+          <ul>
+            <li><span><b class="badge">PK</b> <code>id</code></span><span class="type">BIGINT</span></li>
+            <li><span><b class="badge">FK</b> <code>cliente_id</code></span><span class="type">BIGINT</span></li>
+            <li><span><b class="badge">·</b> <code>fecha_creacion</code></span><span class="type">TIMESTAMPTZ</span></li>
+            <li><span><b class="badge">·</b> <code>estado</code></span><span class="type">VARCHAR(20)</span></li>
+          </ul>
+        </article>
+      </div>
+
+      <div class="rel-note" style="margin-top: 18px;">
+        <strong>Relaciones:</strong>
+        <code>usuarios.id (1)</code> → <code>clientes.usuario_id (0..1)</code> con <code>UNIQUE</code> y <code>ON DELETE SET NULL</code> ·
+        <code>clientes.id (1)</code> → <code>pedidos.cliente_id (0..N)</code>.
+      </div>
+    </section>
+
+    <section class="card-box">
+      <h2 style="margin-top:0; font-size:20px;">Reglas clave de <code>clientes.usuario_id</code></h2>
+      <table>
+        <thead>
+          <tr><th>Regla</th><th>Para qué sirve</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>BIGINT</code></td><td>Mismo tipo que las claves primarias de tu esquema PostgreSQL.</td></tr>
+          <tr><td><code>UNIQUE</code></td><td>Garantiza que un usuario no tenga dos fichas de cliente distintas (1 a 0..1).</td></tr>
+          <tr><td><code>NULL</code> permitido</td><td>Conserva clientes sin cuenta de usuario o creados antes de iniciar sesión.</td></tr>
+          <tr><td><code>ON DELETE SET NULL</code></td><td>Si se elimina un usuario, no se borran ni la ficha de cliente ni su historial de pedidos.</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

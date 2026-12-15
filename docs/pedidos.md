@@ -178,3 +178,13 @@ Casos: varias líneas, repetición, inactivos, precio histórico, transición in
 límites, rollback tras fallo de commit, dos cancelaciones del mismo pedido,
 cancelaciones de pedidos distintos con la misma variante y cancelación junto
 a reposición. Se comprueba que las peticiones concurrentes esperan en PostgreSQL.
+
+### Permisos de creación y fichas sin propietario
+
+Un usuario solo puede crear pedidos con una ficha de cliente previamente
+vinculada a su cuenta. Indicar un ID de cliente no acredita la propiedad.
+Las fichas sin usuario asociado y las fichas ajenas devuelven 403; la operación
+no cambia el stock ni crea pedidos ni modifica la vinculación. Los administradores
+conservan la gestión de esas fichas. Para usuarios sin ficha vinculada, es
+necesaria una revisión administrativa de identidad y asociación: no hay un
+endpoint nuevo de vinculación en esta corrección.

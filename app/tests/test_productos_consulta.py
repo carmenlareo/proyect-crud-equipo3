@@ -1,18 +1,18 @@
 import pytest
 
-def test_listar_productos_vacio(client):
-    response = client.get("/productos/")
+def test_listar_productos_vacio(admin_client):
+    response = admin_client.get("/productos/")
 
     assert response.status_code == 200
     assert response.json() == []
 
-def test_consultar_producto_inexistente(client):
-    response = client.get("/productos/999999")
+def test_consultar_producto_inexistente(admin_client):
+    response = admin_client.get("/productos/999999")
 
     assert response.status_code == 404
 
-def test_consultar_producto_existente(client):
-    response_crear = client.post(
+def test_consultar_producto_existente(admin_client):
+    response_crear = admin_client.post(
         "/productos/",
         json={
             "nombre": "Zapatilla Sol",
@@ -23,12 +23,12 @@ def test_consultar_producto_existente(client):
     assert response_crear.status_code == 201
     producto_id = response_crear.json()["id"]
 
-    response = client.get(f"/productos/{producto_id}")
+    response = admin_client.get(f"/productos/{producto_id}")
 
     assert response.status_code == 200
     assert response.json() == response_crear.json()
 
-def test_listar_productos_paginacion(client):
+def test_listar_productos_paginacion(admin_client):
     productos = [
         {"nombre": "Zapatilla Sol", "precio": "49.90"},
         {"nombre": "Zapato Terra", "precio": "69.90"},
@@ -38,16 +38,16 @@ def test_listar_productos_paginacion(client):
     ids = []
 
     for producto in productos:
-        response = client.post("/productos/", json=producto)
+        response = admin_client.post("/productos/", json=producto)
         assert response.status_code == 201
         ids.append(response.json()["id"])
 
-    response = client.get("/productos/")
+    response = admin_client.get("/productos/")
 
     assert response.status_code == 200
     assert [p["id"] for p in response.json()] == ids
 
-    response = client.get("/productos/?skip=1&limit=1")
+    response = admin_client.get("/productos/?skip=1&limit=1")
 
     assert response.status_code == 200
     assert len(response.json()) == 1
@@ -62,14 +62,14 @@ def test_listar_productos_paginacion(client):
         "limit=201",
     ],
 )
-def test_listar_productos_paginacion_invalida(client, parametros):
-    response = client.get(f"/productos/?{parametros}")
+def test_listar_productos_paginacion_invalida(admin_client, parametros):
+    response = admin_client.get(f"/productos/?{parametros}")
 
     assert response.status_code == 422
 
 
-def test_listar_productos_solo_activos(client):
-    response_activo = client.post(
+def test_listar_productos_solo_activos(admin_client):
+    response_activo = admin_client.post(
         "/productos/",
         json={
             "nombre": "Zapatilla Sol",
@@ -79,7 +79,7 @@ def test_listar_productos_solo_activos(client):
     )
     assert response_activo.status_code == 201
 
-    response_inactivo = client.post(
+    response_inactivo = admin_client.post(
         "/productos/",
         json={
             "nombre": "Bota Luna",
@@ -89,12 +89,12 @@ def test_listar_productos_solo_activos(client):
     )
     assert response_inactivo.status_code == 201
 
-    response = client.get("/productos/")
+    response = admin_client.get("/productos/")
 
     assert response.status_code == 200
     assert len(response.json()) == 2
 
-    response = client.get("/productos/?solo_activos=true")
+    response = admin_client.get("/productos/?solo_activos=true")
 
     assert response.status_code == 200
     assert len(response.json()) == 1

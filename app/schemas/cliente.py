@@ -2,6 +2,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ClienteBase(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     nombre: str = Field(..., min_length=1, max_length=120)
     email: EmailStr = Field(..., max_length=254)
     telefono: str | None = Field(default=None, max_length=30)
@@ -36,6 +37,7 @@ class ClienteCreate(ClienteBase):
 
 
 class ClienteUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     nombre: str | None = Field(default=None, min_length=1, max_length=120)
     email: EmailStr | None = Field(default=None, max_length=254)
     telefono: str | None = Field(default=None, max_length=30)
@@ -84,3 +86,4 @@ class ClienteOut(BaseModel):
     email: str
     telefono: str | None
     activo: bool
+    usuario_id: int | None = None

@@ -1,6 +1,9 @@
+from pydantic import TypeAdapter
+from app.services.catalog_cache import CatalogCache, get_catalog_cache, read_catalog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import require_roles
 from app.config.config import get_db
 from app.schemas.producto import ProductoCreate, ProductoOut, ProductoUpdate
 from app.services import producto_service
@@ -12,6 +15,7 @@ router = APIRouter(prefix="/productos", tags=["Productos"])
     "/",
     response_model=ProductoOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Registrar modelo de calzado",
     description=(
         "Registra un modelo de calzado con precio positivo. "
@@ -25,7 +29,10 @@ router = APIRouter(prefix="/productos", tags=["Productos"])
     ),
 )
 def crear_producto(datos: ProductoCreate, db: Session = Depends(get_db)) -> ProductoOut:
-    return producto_service.crear_producto(db, datos)
+    try:
+        return producto_service.crear_producto(db, datos)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
 @router.get(
@@ -47,16 +54,20 @@ def listar_productos(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=100, ge=1, le=200),
     solo_activos: bool = False,
+    catalog: CatalogCache | None = Depends(get_catalog_cache),
     db: Session = Depends(get_db),
 ) -> list[ProductoOut]:
-    return producto_service.listar_productos(
-        db, skip=skip, limit=limit, solo_activos=solo_activos
-    )
+    return read_catalog(catalog, db, 'productos',
+        {'skip': skip, 'limit': limit, 'solo_activos': solo_activos},
+        TypeAdapter(list[ProductoOut]),
+        lambda: producto_service.listar_productos(db, skip=skip, limit=limit, solo_activos=solo_activos))
 
 
 @router.get("/{producto_id}", response_model=ProductoOut)
-def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> ProductoOut:
-    producto = producto_service.obtener_producto(db, producto_id)
+def obtener_producto(producto_id: int, db: Session = Depends(get_db),
+                     catalog: CatalogCache | None = Depends(get_catalog_cache)) -> ProductoOut:
+    producto = read_catalog(catalog, db, 'producto', {'id': producto_id},
+        TypeAdapter(ProductoOut | None), lambda: producto_service.obtener_producto(db, producto_id))
     if producto is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Producto no encontrado")
     return producto
@@ -65,6 +76,7 @@ def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> Product
 @router.patch(
     "/{producto_id}",
     response_model=ProductoOut,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Actualizar, desactivar o reactivar un modelo",
     description=(
         "Permite actualizar parcialmente el precio, la marca "
@@ -86,7 +98,10 @@ def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> Product
 def actualizar_producto(
     producto_id: int, datos: ProductoUpdate, db: Session = Depends(get_db)
 ) -> ProductoOut:
-    producto = producto_service.actualizar_producto(db, producto_id, datos)
+    try:
+        producto = producto_service.actualizar_producto(db, producto_id, datos)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
     if producto is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Producto no encontrado")

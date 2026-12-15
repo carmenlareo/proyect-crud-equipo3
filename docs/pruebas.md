@@ -690,109 +690,77 @@ nombre y la conservación del historial.
 
 No se realizaron peticiones de modificación desde Swagger.
 
-## Verificación de Swagger e instalación (tarea 23, issue #23)
+## Integración de usuarios, catálogo y exportación CSV (PR #87)
 
-Fecha de verificación: 14/12/2026.
+La exportación CSV conserva los filtros, el BOM UTF-8 y los importes históricos.
+Ahora exige autenticación y aplica el mismo filtro de propietario que el listado:
+el administrador puede consultar todos los pedidos y el usuario solo los asociados
+a su ficha. El recuento de la paginación utiliza ese mismo filtro.
 
-### Entorno comprobado
+Las pruebas nuevas del catálogo usan `admin_client`; el cliente sin autenticar
+se conserva para comprobar respuestas 401. Las pruebas PostgreSQL optativas cargan
+001, 004 y 005 dentro de un esquema temporal exclusivo, sin limpiar `public` ni
+borrar bases existentes. La comprobación específica del CSV utiliza JWT reales,
+usuarios ficticios y confirma que prevalece el rol almacenado en PostgreSQL.
 
-- Sistema operativo: macOS.
-- Python: 3.12.10.
-- Terminal: zsh.
-- Entorno virtual: `.venv`.
-- Base de desarrollo: `zapateria_dev`.
-- Base de pruebas: `zapateria_test`.
-
-### Comprobación de dependencias
-
-```bash
-python -m pip check
-```
-
-Resultado obtenido:
-
-```text
-No broken requirements found.
-```
-
-### Ejecución de la suite general
-
-Desde la raíz del proyecto:
+Pruebas unitarias de la integración:
 
 ```bash
-python -m pytest app/tests -q
+python -m pytest --noconftest -p no:cacheprovider -q app/tests/test_logger.py app/tests/test_http_errors.py app/tests/test_variante_create.py app/tests/test_variante_lifecycle.py app/tests/test_stock.py app/tests/test_pedido_create.py app/tests/test_pedido_estado.py app/tests/test_pedidos_cancelar.py app/tests/test_pedidos_exportar_permisos.py
 ```
 
-Resultado obtenido:
-
-```text
-237 passed, 87 skipped, 11 subtests passed in 5.79s
-```
-
-- Pruebas superadas: 237.
-- Pruebas omitidas: 87.
-- Subpruebas superadas: 11.
-- Pruebas fallidas: 0.
-
-Las pruebas omitidas no se consideran verificadas.
-El número de pruebas puede variar al incorporar
-nuevas funcionalidades.
-
-### Verificación manual mediante Swagger
-
-| Operación | Código HTTP | Respuesta |
-| --- | --- | --- |
-| GET /health | 200 | `{"status": "ok"}` |
-| GET /variantes/ con filtros | 200 | `[]` |
-
-Filtros utilizados en la consulta del catálogo:
-
-- skip: 0.
-- limit: 10.
-- talla: 38.
-- color: negro.
-- disponible: true.
-
-La respuesta vacía es válida cuando no existen
-variantes que cumplan todos los filtros.
-
-Ambas consultas son de solo lectura.
-
-### Verificación desde un entorno virtual nuevo
-
-Se ha creado un entorno virtual temporal independiente
-del entorno habitual del proyecto.
-
-Se han instalado las dependencias de requirements.txt
-y comprobado la importación de la aplicación.
-
-Comando de pruebas ejecutado:
+Comprobación PostgreSQL específica del CSV (requiere configuración local y
+`JWT_SECRET_KEY`; activar `RUN_HTTP_POSTGRES=1` en la terminal):
 
 ```bash
-"$TEMP_VENV/bin/python" -m pytest app/tests -q
+python -m unittest app.tests.test_pedidos_exportar_postgres -v
 ```
 
-Resultado obtenido:
+Resultados observados durante la integración: 132 pruebas unitarias y 11
+subpruebas; 64 pruebas de catálogo/pedidos con fixtures externas aisladas;
+90 ejecuciones PostgreSQL, incluidas comprobaciones base repetidas por herencia.
+No se ejecutó la suite general con las fixtures que borran `zapateria_test`.
+No se aplicaron migraciones a `zapateria_dev`.
 
-```text
-237 passed, 87 skipped, 11 subtests passed in 5.40s
+### Protección de fichas de cliente sin propietario
+
+La creación de pedidos ya no vincula automáticamente una ficha sin propietario
+al usuario que indique su ID. Un usuario normal necesita una vinculación previa;
+si la ficha no tiene propietario o pertenece a otra persona, recibe 403 antes
+de modificar el stock, los pedidos o la asociación. El administrador conserva
+la gestión de pedidos de esas fichas, sin asignárselas automáticamente.
+
+La vinculación de fichas antiguas requiere un procedimiento administrativo con
+comprobación de identidad; esta corrección no crea un endpoint de vinculación
+ni verifica la identidad por coincidencia del correo. El mensaje de /clientes/me
+ya no promete una asociación automática al realizar el primer pedido.
+Comprobación de la corrección de propiedad: 134 pruebas unitarias y 11
+subpruebas superadas, más 28 ejecuciones PostgreSQL de permisos, exportación y
+creación de pedidos (incluyen comprobaciones base heredadas). Los casos nuevos
+rechazan fichas sin propietario con y sin historial, comprueban que no cambian
+pedidos, detalles, stock ni asociación, y conservan la creación/cancelación del
+propietario y la gestión del administrador.
+
+La prueba unitaria específica se ejecuta con:
+
+```bash
+python -m pytest --noconftest -p no:cacheprovider -q app/tests/test_pedido_propiedad.py
 ```
 
-La comprobación se ha realizado utilizando la
-configuración local existente de PostgreSQL.
+Los casos PostgreSQL están en `test_pedidos_exportar_postgres.py`; usar el
+comando optativo anterior con `RUN_HTTP_POSTGRES=1`, nunca la suite general para
+estas comprobaciones aisladas. No se modificó `zapateria_dev`.
 
-Comprobaciones adicionales desde el entorno nuevo:
+## Entregas #49 y #50: permisos y catálogo cacheado
 
-- Instalación de dependencias: correcta.
-- pip check: No broken requirements found.
-- Importación de la aplicación: correcta.
-- Arranque de Uvicorn en el puerto 8001: correcto.
-- Acceso a Swagger: correcto.
+Matriz de acceso, alta de ficha propia y comandos: [permisos.md](permisos.md).
+Instalación opcional, revisión transaccional, recuperación y medida de consultas:
+[cache.md](cache.md). Los comandos usan --noconftest o unittest para evitar las
+fixtures que recrean la base de pruebas.
 
-Se utilizó el puerto 8001 porque el puerto 8000
-estaba ocupado por otra instancia del servidor.
-
-### Validación pendiente
-
-Queda pendiente la revisión independiente de las
-instrucciones por otro integrante del equipo.
+Validación conjunta: 225 pruebas unitarias/regresión y 11 subpruebas, 97
+ejecuciones PostgreSQL con doble de Redis y 20 con Redis real (incluyen checks
+base heredados). La medida distingue SELECT del catálogo de SELECT técnicos:
+2 lecturas idénticas pasan de 2 a 1 SELECT del catálogo, pero los SELECT totales
+pasan de 2 a 3 por la comprobación de revisión. No se afirma una mejora de latencia.
+No se ejecutó la suite general destructiva ni se modificó zapateria_dev.
