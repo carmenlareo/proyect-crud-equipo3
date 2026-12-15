@@ -64,7 +64,7 @@ def obtener_mi_cliente(
     if cliente is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="El usuario no tiene una ficha de cliente asociada. Se creará cuando realices tu primer pedido.",
+            detail="El usuario no tiene una ficha de cliente asociada. Solicita al administrador que revise la vinculación.",
         )
     return cliente
 

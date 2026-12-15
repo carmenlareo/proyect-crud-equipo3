@@ -672,12 +672,31 @@ subpruebas; 64 pruebas de catálogo/pedidos con fixtures externas aisladas;
 No se ejecutó la suite general con las fixtures que borran `zapateria_test`.
 No se aplicaron migraciones a `zapateria_dev`.
 
-### Riesgo previo pendiente de corregir
+### Protección de fichas de cliente sin propietario
 
-En `crear_pedido`, vincular automáticamente una ficha sin propietario a cualquier
-usuario que indique su ID permite que ese usuario vea los pedidos anteriores de
-esa ficha. Se reprodujo con datos ficticios: creación del pedido 201 y lectura
-del pedido previo 200. Este comportamiento ya existe en la rama original de la
-PR #87; resolver los conflictos no lo corrige. Antes de integrar para uso real,
-debe autorizarse la vinculación mediante una comprobación de identidad o una
-acción administrativa y añadirse una prueba de rechazo de la apropiación.
+La creación de pedidos ya no vincula automáticamente una ficha sin propietario
+al usuario que indique su ID. Un usuario normal necesita una vinculación previa;
+si la ficha no tiene propietario o pertenece a otra persona, recibe 403 antes
+de modificar el stock, los pedidos o la asociación. El administrador conserva
+la gestión de pedidos de esas fichas, sin asignárselas automáticamente.
+
+La vinculación de fichas antiguas requiere un procedimiento administrativo con
+comprobación de identidad; esta corrección no crea un endpoint de vinculación
+ni verifica la identidad por coincidencia del correo. El mensaje de /clientes/me
+ya no promete una asociación automática al realizar el primer pedido.
+Comprobación de la corrección de propiedad: 134 pruebas unitarias y 11
+subpruebas superadas, más 28 ejecuciones PostgreSQL de permisos, exportación y
+creación de pedidos (incluyen comprobaciones base heredadas). Los casos nuevos
+rechazan fichas sin propietario con y sin historial, comprueban que no cambian
+pedidos, detalles, stock ni asociación, y conservan la creación/cancelación del
+propietario y la gestión del administrador.
+
+La prueba unitaria específica se ejecuta con:
+
+```bash
+python -m pytest --noconftest -p no:cacheprovider -q app/tests/test_pedido_propiedad.py
+```
+
+Los casos PostgreSQL están en `test_pedidos_exportar_postgres.py`; usar el
+comando optativo anterior con `RUN_HTTP_POSTGRES=1`, nunca la suite general para
+estas comprobaciones aisladas. No se modificó `zapateria_dev`.

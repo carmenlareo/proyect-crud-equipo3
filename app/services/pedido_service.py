@@ -43,9 +43,9 @@ def crear_pedido(
             raise ConflictoError("El cliente está inactivo")
 
         if current_user is not None and not _es_admin(current_user):
-            if cliente.usuario_id is None:
-                cliente.usuario_id = current_user.id
-            elif cliente.usuario_id != current_user.id:
+            # The supplied ID is not proof of ownership. An unlinked legacy
+            # customer must not be claimed by placing an order.
+            if cliente.usuario_id != current_user.id:
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="No tienes permiso para crear pedidos con este cliente",

@@ -35,7 +35,7 @@ router = APIRouter(prefix="/pedidos", tags=["Pedidos"])
         "Devuelve subtotales y total históricos. No deduplica reintentos de la petición."
     ),
     responses={
-        403: {"description": "El cliente pertenece a otro usuario"},
+        403: {"description": "El cliente no está vinculado al usuario actual"},
         404: {"description": "Cliente o variante inexistente"},
         409: {"description": "Registro inactivo o stock insuficiente"},
         422: {"description": "Cantidades, identificadores o campos inválidos"},

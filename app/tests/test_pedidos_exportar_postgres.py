@@ -73,3 +73,70 @@ class ExportPermissionsPostgresTests(infrastructure.PostgresHttpTests):
         # A signed token with a stale/different claim must not grant admin rights.
         self.assertEqual(self.csv_ids(self.client.get('/pedidos/exportar',
             headers=self.headers(owners[0], 'admin'))), [orders[0]])
+
+    def assert_unowned_customer_cannot_be_claimed(self, with_history):
+        owners, customers, orders = self.prepare_orders()
+        with self.engine.begin() as conn:
+            if with_history:
+                customer = customers[0]
+                conn.execute(text('UPDATE clientes SET usuario_id=NULL WHERE id=:id'), {'id': customer})
+            else:
+                customer = conn.scalar(text("INSERT INTO clientes(nombre,email) "
+                    "VALUES ('Ficha sin propietario','sin.propietario@example.com') RETURNING id"))
+            variant = conn.scalar(text('SELECT id FROM variantes ORDER BY id LIMIT 1'))
+            stock_before = conn.scalar(text('SELECT stock FROM variantes WHERE id=:id'), {'id': variant})
+            count_before = conn.scalar(text('SELECT count(*) FROM pedidos'))
+            details_before = conn.scalar(text('SELECT count(*) FROM detalles_pedido'))
+        headers = self.headers(owners[0])
+        response = self.client.post('/pedidos/', headers=headers, json={
+            'cliente_id': customer, 'detalles': [{'variante_id': variant, 'cantidad': 1}]})
+        self.assertEqual(response.status_code, 403)
+        with self.engine.connect() as conn:
+            self.assertIsNone(conn.scalar(text('SELECT usuario_id FROM clientes WHERE id=:id'), {'id': customer}))
+            self.assertEqual(conn.scalar(text('SELECT stock FROM variantes WHERE id=:id'), {'id': variant}), stock_before)
+            self.assertEqual(conn.scalar(text('SELECT count(*) FROM pedidos')), count_before)
+            self.assertEqual(conn.scalar(text('SELECT count(*) FROM detalles_pedido')), details_before)
+        if with_history:
+            self.assertEqual(self.client.get(f'/pedidos/{orders[0]}', headers=headers).status_code, 403)
+            self.assertEqual(self.client.patch(f'/pedidos/{orders[0]}/estado', headers=headers,
+                json={'estado': 'cancelado'}).status_code, 403)
+            self.assertEqual(self.csv_ids(self.client.get('/pedidos/exportar', headers=headers)), [])
+            page = self.client.get('/pedidos/', headers=headers).json()
+            self.assertEqual(page['total'], 0)
+            self.assertEqual(page['items'], [])
+            profile = self.client.get('/clientes/me', headers=headers)
+            self.assertEqual(profile.status_code, 404)
+            self.assertNotIn('primer pedido', profile.text)
+
+    def test_existing_unowned_customer_with_history_is_not_claimable(self):
+        self.assert_unowned_customer_cannot_be_claimed(with_history=True)
+
+    def test_unowned_customer_without_history_is_not_claimable(self):
+        self.assert_unowned_customer_cannot_be_claimed(with_history=False)
+
+    def test_owner_can_create_and_cancel_own_order(self):
+        owners, customers, _ = self.prepare_orders()
+        with self.engine.connect() as conn:
+            variant, stock = conn.execute(text('SELECT id,stock FROM variantes ORDER BY id LIMIT 1')).one()
+        headers = self.headers(owners[0])
+        response = self.client.post('/pedidos/', headers=headers, json={
+            'cliente_id': customers[0], 'detalles': [{'variante_id': variant, 'cantidad': 1}]})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self.client.patch(f"/pedidos/{response.json()['id']}/estado", headers=headers,
+            json={'estado': 'cancelado'}).status_code, 200)
+        with self.engine.connect() as conn:
+            self.assertEqual(conn.scalar(text('SELECT stock FROM variantes WHERE id=:id'), {'id': variant}), stock)
+            self.assertEqual(conn.scalar(text('SELECT usuario_id FROM clientes WHERE id=:id'),
+                {'id': customers[0]}), owners[0])
+
+    def test_admin_can_order_for_unowned_customer_without_claiming_it(self):
+        owners, customers, _ = self.prepare_orders()
+        with self.engine.begin() as conn:
+            conn.execute(text('UPDATE clientes SET usuario_id=NULL WHERE id=:id'), {'id': customers[0]})
+            conn.execute(text("UPDATE usuarios SET rol='admin' WHERE id=:id"), {'id': owners[1]})
+            variant = conn.scalar(text('SELECT id FROM variantes ORDER BY id LIMIT 1'))
+        response = self.client.post('/pedidos/', headers=self.headers(owners[1], 'admin'), json={
+            'cliente_id': customers[0], 'detalles': [{'variante_id': variant, 'cantidad': 1}]})
+        self.assertEqual(response.status_code, 201)
+        with self.engine.connect() as conn:
+            self.assertIsNone(conn.scalar(text('SELECT usuario_id FROM clientes WHERE id=:id'), {'id': customers[0]}))
