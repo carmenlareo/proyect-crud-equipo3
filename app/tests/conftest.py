@@ -130,14 +130,18 @@ def _reset_data_only() -> None:
                 """
                 SELECT tablename
                 FROM pg_catalog.pg_tables
-                WHERE schemaname = 'public';
+                WHERE schemaname = 'public'
+                AND tablename <> 'cache_catalogo_revision';
                 """
             )
         ).fetchall()
 
         table_names = [t[0] for t in tables]
-        if not table_names:
-            return
+
+        assert "variantes" in table_names, (
+            "Falta la tabla variantes en zapateria_test. "
+            f"Tablas encontradas: {table_names}"
+        )
 
         truncate_sql = (
             "TRUNCATE " + ", ".join(table_names) + " RESTART IDENTITY CASCADE"
