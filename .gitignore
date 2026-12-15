@@ -45,3 +45,6 @@ dmypy.json
 
 # Abstra
 .abstra/
+
+# Local verification reports; never publish raw logs automatically
+output/advanced-verification/

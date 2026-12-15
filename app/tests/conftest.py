@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import Generator
 
@@ -135,7 +136,10 @@ def _reset_data_only() -> None:
             )
         ).fetchall()
 
-        table_names = [t[0] for t in tables]
+        # Reset business rows only. The technical revision row must survive:
+        # catalog TRUNCATE triggers update it inside this transaction.
+        business_tables = {"clientes", "productos", "variantes", "pedidos", "detalles_pedido", "usuarios"}
+        table_names = [t[0] for t in tables if t[0] in business_tables]
         if not table_names:
             return
 
@@ -168,6 +172,11 @@ def get_db_test() -> Generator[Session, None, None]:
 
 @pytest.fixture(scope="session", autouse=True)
 def _setup_postgres_test_database() -> Generator[None, None, None]:
+    if os.environ.get("RUN_FULL_POSTGRES_TESTS") != "1":
+        raise RuntimeError(
+            "Suite completa no activada. Usar python scripts/verify_advanced.py "
+            "para ejecutar con PostgreSQL y Redis temporales exclusivos."
+        )
     # 1) Recreate DB para partir limpio
     _drop_test_db_if_exists()
     _ensure_test_db_exists()

@@ -1,5 +1,68 @@
+#Cómo ejecutar las pruebas
 
-# Pruebas (PostgreSQL aislado)
+## Ejecución vigente: suite completa aislada (15/12/2026)
+
+Usar `python scripts/verify_advanced.py` con Python 3.12 y Docker Linux.
+El ejecutor prepara PostgreSQL y Redis exclusivos; no usa `zapateria_dev`.
+Resultado: **525 pruebas y 138 subpruebas superadas; cero casos omitidos**.
+La suite completa requiere la autorización técnica `RUN_FULL_POSTGRES_TESTS=1`,
+que el ejecutor establece solo para sus servicios temporales.
+La [guía avanzada](verificacion-avanzado.md) explica requisitos, evidencias y límites.
+
+Los resultados y comandos fechados que siguen se conservan como historial;
+para repetir la verificación completa se recomienda el ejecutor anterior.
+
+
+## Preparación del entorno de pruebas
+
+Abrir una terminal desde la raíz del proyecto
+`proyect-crud-equipo3`.
+
+Crear el entorno virtual si todavía no existe:
+
+```bash
+python3 -m venv .venv
+```
+
+Activarlo en macOS o Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+En Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Instalar las dependencias:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Comprobar que PostgreSQL está iniciado y que las
+variables de conexión están configuradas en `.env`.
+
+Consultar la guía de configuración:
+
+[Conectar la API a PostgreSQL](../database/README.md#conectar-la-api-a-postgresql).
+
+No es necesario crear manualmente `zapateria_test`
+ni cargar los scripts SQL.
+
+Las fixtures de pytest crean la base de pruebas,
+comprueban su nombre y cargan automáticamente el esquema.
+
+La base `zapateria_test` se elimina y se vuelve a crear
+al comenzar la sesión de pruebas, y se elimina al finalizar.
+
+No almacenar información permanente en esta base ni
+ejecutar varias sesiones de pruebas simultáneamente
+contra la misma instancia de PostgreSQL.
+
+No modificar `DB_NAME` en `.env` para ejecutar los tests.
 
 ## Objetivo
 

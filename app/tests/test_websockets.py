@@ -104,22 +104,28 @@ def test_two_clients_receive_event_and_disconnect_cleanup(socket_context):
         return Principal(1,'usuario',time()+60), (
             {'type':notice.type,'variante_id':notice.id} if notice else None)
     resolver.side_effect = resolve
-    with client.websocket_connect('/ws/events',headers=ORIGIN) as first:
-        authenticate(first)
-        with client.websocket_connect('/ws/events',headers=ORIGIN) as second:
-            authenticate(second)
-            assert len(hub._subscriptions) == 2
-            client.portal.call(hub._offer, EventNotice(type='stock.changed',id=7))
-            for socket in (first,second):
-                for _ in range(10):
-                    message = socket.receive_json()
-                    if message['type'] == 'stock.changed':
-                        assert message == {'type':'stock.changed','variante_id':7}
-                        break
-                else:
-                    pytest.fail('No llegó aviso al cliente')
-        assert len(hub._subscriptions) == 1
-    assert not hub._subscriptions
+    async def wait_count(expected):
+        async def wait():
+            while len(hub._subscriptions) != expected:
+                await asyncio.sleep(.01)
+        await asyncio.wait_for(wait(),1)
+    for attempt in range(10):
+        with client.websocket_connect('/ws/events',headers=ORIGIN) as first:
+            authenticate(first)
+            with client.websocket_connect('/ws/events',headers=ORIGIN) as second:
+                authenticate(second)
+                assert len(hub._subscriptions) == 2
+                client.portal.call(hub._offer, EventNotice(type='stock.changed',id=7))
+                for socket in (first,second):
+                    for _ in range(10):
+                        message = socket.receive_json()
+                        if message['type'] == 'stock.changed':
+                            assert message == {'type':'stock.changed','variante_id':7}
+                            break
+                    else:
+                        pytest.fail('No llegó aviso al cliente')
+            client.portal.call(wait_count,1)
+        client.portal.call(wait_count,0)
 
 
 def test_heartbeat_requests_resync_and_revoked_account_closes(socket_context):
