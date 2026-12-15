@@ -764,3 +764,96 @@ base heredados). La medida distingue SELECT del catálogo de SELECT técnicos:
 2 lecturas idénticas pasan de 2 a 1 SELECT del catálogo, pero los SELECT totales
 pasan de 2 a 3 por la comprobación de revisión. No se afirma una mejora de latencia.
 No se ejecutó la suite general destructiva ni se modificó zapateria_dev.
+
+## Automatizar y verificar la suite (tarea 24, issue #24)
+
+**Fecha de verificación:** 15/12/2026.
+
+### Automatización mediante GitHub Actions
+
+Se incorpora el workflow `.github/workflows/tests.yml`, que ejecuta automáticamente las pruebas en pull requests hacia `develop`, pushes a `develop` y ejecuciones manuales.
+
+El entorno utiliza:
+
+- Ubuntu y Python 3.12.
+- PostgreSQL 18 mediante un contenedor exclusivo de pruebas.
+- Redis 8 mediante un contenedor independiente.
+- Las mismas dependencias de `requirements.txt` utilizadas localmente.
+- Una clave JWT temporal generada durante la ejecución y enmascarada en los logs.
+- La base de datos `zapateria_test`, sin utilizar `zapateria_dev`.
+
+### Correcciones de infraestructura
+
+Durante la primera ejecución automática se detectaron dos problemas:
+
+1. La limpieza entre pruebas eliminaba el registro de `cache_catalogo_revision`, necesario para los triggers de invalidación del catálogo.
+2. Las fixtures de `test_usuarios_postgres.py` recreaban la base de pruebas cargando únicamente la tabla de usuarios, interfiriendo con el resto de la suite.
+
+Se corrigió la limpieza para conservar la tabla de revisión del catálogo y se centralizó la preparación de la base de datos en `app/tests/conftest.py`.
+
+Se añadió una comprobación de existencia de la tabla `variantes` para detectar problemas de inicialización del esquema.
+
+Las pruebas originales y las reglas de negocio se mantienen.
+
+### Comandos de ejecución local
+
+Ejecutar desde la raíz del repositorio, con el entorno virtual activado y PostgreSQL y Redis disponibles.
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+Suite general:
+
+```bash
+CACHE_ENABLED=False RUN_HTTP_POSTGRES=0 RUN_REDIS_TESTS=0 python -m pytest app/tests -q -rs
+```
+
+Integración PostgreSQL:
+
+```bash
+CACHE_ENABLED=False RUN_HTTP_POSTGRES=1 python -m unittest discover -s app/tests -t . -p 'test_*postgres.py' -v
+```
+
+Integración Redis:
+
+```bash
+RUN_REDIS_TESTS=1 CACHE_TEST_REDIS_URL=redis://127.0.0.1:6379/0 python -m unittest app.tests.test_cache_redis -v
+```
+
+Ejecutar las suites secuencialmente, sin compartir la base de pruebas con otras ejecuciones simultáneas.
+
+### Resultados verificados
+
+| Suite | Pruebas superadas en CI | Tiempo local | Tiempo en CI |
+|---|---:|---:|---:|
+| General | 338 | 9,58 s | 16,02 s |
+| PostgreSQL | 126 | 9,323 s | 14,746 s |
+| Redis | 6 | 1,489 s | 1,024 s |
+
+Resultado de GitHub Actions:
+
+- 470 pruebas superadas.
+- 11 subpruebas superadas en pytest.
+- 0 fallos.
+- Duración total del workflow: 1 minuto y 18 segundos.
+
+Las 132 pruebas omitidas en la ejecución general corresponden a las integraciones ejecutadas posteriormente.
+
+### Seguridad y observaciones
+
+La clave JWT temporal aparece enmascarada como `***` en los logs comprobados. Los servicios de integración son temporales y exclusivos del entorno de CI.
+
+Se observa una advertencia de obsolescencia relacionada con `httpx` y `TestClient`, que no impide completar la suite.
+
+No se modifican los contratos HTTP ni los endpoints de Swagger en esta tarea.
+
+### Referencias
+
+- Issue: #24.
+- Pull request: #91.
+- Workflow: `.github/workflows/tests.yml`.
+- Commit de corrección: `bb7d1d6`.
+
+Ejecución automática del pull request verificada satisfactoriamente. Pendiente de comprobación definitiva tras la integración en `develop`.
