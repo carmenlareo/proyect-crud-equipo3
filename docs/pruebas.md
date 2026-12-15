@@ -639,3 +639,64 @@ la desactivación, la reactivación, la protección del
 nombre y la conservación del historial.
 
 No se realizaron peticiones de modificación desde Swagger.
+
+## Integración de usuarios, catálogo y exportación CSV (PR #87)
+
+La exportación CSV conserva los filtros, el BOM UTF-8 y los importes históricos.
+Ahora exige autenticación y aplica el mismo filtro de propietario que el listado:
+el administrador puede consultar todos los pedidos y el usuario solo los asociados
+a su ficha. El recuento de la paginación utiliza ese mismo filtro.
+
+Las pruebas nuevas del catálogo usan `admin_client`; el cliente sin autenticar
+se conserva para comprobar respuestas 401. Las pruebas PostgreSQL optativas cargan
+001, 004 y 005 dentro de un esquema temporal exclusivo, sin limpiar `public` ni
+borrar bases existentes. La comprobación específica del CSV utiliza JWT reales,
+usuarios ficticios y confirma que prevalece el rol almacenado en PostgreSQL.
+
+Pruebas unitarias de la integración:
+
+```bash
+python -m pytest --noconftest -p no:cacheprovider -q app/tests/test_logger.py app/tests/test_http_errors.py app/tests/test_variante_create.py app/tests/test_variante_lifecycle.py app/tests/test_stock.py app/tests/test_pedido_create.py app/tests/test_pedido_estado.py app/tests/test_pedidos_cancelar.py app/tests/test_pedidos_exportar_permisos.py
+```
+
+Comprobación PostgreSQL específica del CSV (requiere configuración local y
+`JWT_SECRET_KEY`; activar `RUN_HTTP_POSTGRES=1` en la terminal):
+
+```bash
+python -m unittest app.tests.test_pedidos_exportar_postgres -v
+```
+
+Resultados observados durante la integración: 132 pruebas unitarias y 11
+subpruebas; 64 pruebas de catálogo/pedidos con fixtures externas aisladas;
+90 ejecuciones PostgreSQL, incluidas comprobaciones base repetidas por herencia.
+No se ejecutó la suite general con las fixtures que borran `zapateria_test`.
+No se aplicaron migraciones a `zapateria_dev`.
+
+### Protección de fichas de cliente sin propietario
+
+La creación de pedidos ya no vincula automáticamente una ficha sin propietario
+al usuario que indique su ID. Un usuario normal necesita una vinculación previa;
+si la ficha no tiene propietario o pertenece a otra persona, recibe 403 antes
+de modificar el stock, los pedidos o la asociación. El administrador conserva
+la gestión de pedidos de esas fichas, sin asignárselas automáticamente.
+
+La vinculación de fichas antiguas requiere un procedimiento administrativo con
+comprobación de identidad; esta corrección no crea un endpoint de vinculación
+ni verifica la identidad por coincidencia del correo. El mensaje de /clientes/me
+ya no promete una asociación automática al realizar el primer pedido.
+Comprobación de la corrección de propiedad: 134 pruebas unitarias y 11
+subpruebas superadas, más 28 ejecuciones PostgreSQL de permisos, exportación y
+creación de pedidos (incluyen comprobaciones base heredadas). Los casos nuevos
+rechazan fichas sin propietario con y sin historial, comprueban que no cambian
+pedidos, detalles, stock ni asociación, y conservan la creación/cancelación del
+propietario y la gestión del administrador.
+
+La prueba unitaria específica se ejecuta con:
+
+```bash
+python -m pytest --noconftest -p no:cacheprovider -q app/tests/test_pedido_propiedad.py
+```
+
+Los casos PostgreSQL están en `test_pedidos_exportar_postgres.py`; usar el
+comando optativo anterior con `RUN_HTTP_POSTGRES=1`, nunca la suite general para
+estas comprobaciones aisladas. No se modificó `zapateria_dev`.

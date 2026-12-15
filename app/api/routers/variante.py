@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import require_roles
 from app.config.config import get_db
 from app.schemas.variante import (
     AjusteStock,
@@ -17,10 +18,13 @@ router = APIRouter(prefix="/variantes", tags=["Variantes"])
 
 
 @router.post(
-    "/", response_model=VarianteOut, status_code=status.HTTP_201_CREATED,
+    "/",
+    response_model=VarianteOut,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Crear variante con SKU automático",
     description="Tallas 36–40, colores negro/blanco/rojo y stock entero no negativo. "
-                "No enviar sku: lo genera PostgreSQL. Stock omitido: 0.",
+    "No enviar sku: lo genera PostgreSQL. Stock omitido: 0.",
     responses={
         404: {"description": "Producto inexistente"},
         409: {"description": "Variante o SKU duplicado"},
@@ -28,7 +32,12 @@ router = APIRouter(prefix="/variantes", tags=["Variantes"])
     },
 )
 def crear_variante(datos: VarianteCreate, db: Session = Depends(get_db)) -> VarianteOut:
-    return variante_service.crear_variante(db, datos)
+    try:
+        return variante_service.crear_variante(db, datos)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
 @router.get(
@@ -92,7 +101,9 @@ def listar_variantes(
 
 
 @router.get(
-    "/sku/{sku}", response_model=VarianteOut, summary="Consultar variante por SKU",
+    "/sku/{sku}",
+    response_model=VarianteOut,
+    summary="Consultar variante por SKU",
     description="Coincidencia exacta y sensible a mayúsculas. Incluye variantes inactivas.",
     responses={404: {"description": "SKU inexistente"}},
 )
@@ -103,9 +114,12 @@ def obtener_variante_por_sku(sku: str, db: Session = Depends(get_db)) -> Variant
     return variante
 
 
-@router.get("/{variante_id}", response_model=VarianteOut,
-            summary="Consultar variante por ID, incluso inactiva",
-            responses={404: {"description": "Variante inexistente"}})
+@router.get(
+    "/{variante_id}",
+    response_model=VarianteOut,
+    summary="Consultar variante por ID, incluso inactiva",
+    responses={404: {"description": "Variante inexistente"}},
+)
 def obtener_variante(variante_id: int, db: Session = Depends(get_db)) -> VarianteOut:
     variante = variante_service.obtener_variante(db, variante_id)
     if variante is None:
@@ -114,7 +128,9 @@ def obtener_variante(variante_id: int, db: Session = Depends(get_db)) -> Variant
 
 
 @router.patch(
-    "/{variante_id}", response_model=VarianteOut,
+    "/{variante_id}",
+    response_model=VarianteOut,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Activar o desactivar variante",
     description='Enviar {"activo": false} para desactivar o {"activo": true} para reactivar. '
                 "No elimina registros ni cambia su identidad. Los campos omitidos se conservan; "
@@ -125,14 +141,22 @@ def obtener_variante(variante_id: int, db: Session = Depends(get_db)) -> Variant
 def actualizar_variante(
     variante_id: int, datos: VarianteUpdate, db: Session = Depends(get_db)
 ) -> VarianteOut:
-    variante = variante_service.actualizar_variante(db, variante_id, datos)
+    try:
+        variante = variante_service.actualizar_variante(db, variante_id, datos)
+    except LookupError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
     if variante is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Variante no encontrada")
     return variante
 
+
 @router.post(
-    "/{variante_id}/stock/reposiciones", response_model=VarianteOut,
+    "/{variante_id}/stock/reposiciones",
+    response_model=VarianteOut,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Reponer unidades de una variante",
     description="Suma cantidad al stock actual bajo bloqueo de fila. Entero positivo. "
                 "Disponible también para variantes inactivas. Repetir una petición vuelve a sumar.",
@@ -147,7 +171,9 @@ def reponer_stock(
 
 
 @router.post(
-    "/{variante_id}/stock/ajustes", response_model=VarianteOut,
+    "/{variante_id}/stock/ajustes",
+    response_model=VarianteOut,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Ajustar unidades de una variante",
     description="Aplica una diferencia al stock actual: positiva suma, negativa resta. "
                 "Entero distinto de cero. Nunca fija un valor absoluto. "

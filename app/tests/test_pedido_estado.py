@@ -7,10 +7,23 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.dependencies import get_current_user
 from app.config.config import get_db
 from app.main import app
+from app.modelos.usuario import Usuario
 from app.schemas.pedido import PedidoUpdateEstado
 from app.services.pedido_service import cambiar_estado_pedido
+
+
+def _build_admin_user() -> Usuario:
+    return Usuario(
+        id=1,
+        email="admin.test@example.com",
+        nombre="Admin Test",
+        password_hash="hashed_password",
+        rol="admin",
+        activo=True,
+    )
 
 
 @pytest.mark.parametrize('data', [{}, {'estado': None}, {'estado': 'enviado'},
@@ -19,7 +32,9 @@ from app.services.pedido_service import cambiar_estado_pedido
 def test_invalid_state_does_not_access_database(data):
     saved = app.dependency_overrides.copy()
     session = Mock()
+    admin_user = _build_admin_user()
     app.dependency_overrides[get_db] = lambda: session
+    app.dependency_overrides[get_current_user] = lambda: admin_user
     try:
         with TestClient(app) as client:
             response = client.patch('/pedidos/1/estado', json=data)

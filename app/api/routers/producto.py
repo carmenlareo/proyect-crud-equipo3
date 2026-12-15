@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app.api.dependencies import require_roles
 from app.config.config import get_db
 from app.schemas.producto import ProductoCreate, ProductoOut, ProductoUpdate
 from app.services import producto_service
@@ -12,6 +13,7 @@ router = APIRouter(prefix="/productos", tags=["Productos"])
     "/",
     response_model=ProductoOut,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Registrar modelo de calzado",
     description=(
         "Registra un modelo de calzado con precio positivo. "
@@ -25,7 +27,10 @@ router = APIRouter(prefix="/productos", tags=["Productos"])
     ),
 )
 def crear_producto(datos: ProductoCreate, db: Session = Depends(get_db)) -> ProductoOut:
-    return producto_service.crear_producto(db, datos)
+    try:
+        return producto_service.crear_producto(db, datos)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
 
 @router.get(
@@ -65,6 +70,7 @@ def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> Product
 @router.patch(
     "/{producto_id}",
     response_model=ProductoOut,
+    dependencies=[Depends(require_roles("admin"))],
     summary="Actualizar, desactivar o reactivar un modelo",
     description=(
         "Permite actualizar parcialmente el precio, la marca "
@@ -86,7 +92,10 @@ def obtener_producto(producto_id: int, db: Session = Depends(get_db)) -> Product
 def actualizar_producto(
     producto_id: int, datos: ProductoUpdate, db: Session = Depends(get_db)
 ) -> ProductoOut:
-    producto = producto_service.actualizar_producto(db, producto_id, datos)
+    try:
+        producto = producto_service.actualizar_producto(db, producto_id, datos)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
     if producto is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Producto no encontrado")
