@@ -16,12 +16,17 @@ router = APIRouter(prefix="/clientes", tags=["Clientes"])
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_roles("admin", "usuario"))],
     summary="Registrar cliente",
-    description="Registra un cliente con nombre y email válidos; el teléfono es opcional.",
+    description="El administrador registra fichas; el usuario solo crea su propia ficha nueva, "
+                "con su correo de cuenta y vinculada por el servidor. No reclama fichas anteriores.",
     responses={409: {"description": "Ya existe un cliente con ese correo electrónico."}},
 )
-def crear_cliente(datos: ClienteCreate, db: Session = Depends(get_db)) -> ClienteOut:
+def crear_cliente(
+    datos: ClienteCreate,
+    current_user: Usuario = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ClienteOut:
     try:
-        return cliente_service.crear_cliente(db, datos)
+        return cliente_service.crear_cliente(db, datos, current_user=current_user)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
 
