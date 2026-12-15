@@ -34,7 +34,7 @@ Rol no permitido o pedido ajeno: 403. Se consulta el rol actual en PostgreSQL;
 el claim `rol` de un JWT no concede privilegios si la cuenta fue degradada.
 El propietario se verifica en el servidor, no en la interfaz. Conteo, listado
 y CSV comparten el filtro de propietario. No se cachean cuentas, clientes ni
-pedidos. WebSocket y eventos aún no existen: sus permisos corresponden a #51.
+pedidos. El canal opcional /ws/events conserva roles y propiedad de pedidos; ver websockets.md (#51).
 
 ## Fichas antiguas sin propietario
 

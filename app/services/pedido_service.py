@@ -1,3 +1,4 @@
+from app.services.events import EventNotice, publish_committed
 from datetime import datetime
 
 from fastapi import HTTPException, status
@@ -86,6 +87,8 @@ def crear_pedido(
         db.flush()  # Obtiene IDs y fecha, sin confirmar todavía.
         resultado = PedidoOut.model_validate(pedido)
         db.commit()
+        publish_committed(db, [EventNotice(type='stock.changed', id=line.variante_id)
+            for line in resultado.detalles] + [EventNotice(type='pedido.changed', id=resultado.id)])
         return resultado
     except Exception:
         db.rollback()
@@ -211,7 +214,8 @@ def cambiar_estado_pedido(
             )
 
         nuevo_estado = datos.estado
-        if pedido.estado != nuevo_estado:
+        changed = pedido.estado != nuevo_estado
+        if changed:
             if pedido.estado != "pendiente":
                 raise ConflictoError("Solo se puede cambiar el estado de un pedido pendiente")
 
@@ -235,6 +239,11 @@ def cambiar_estado_pedido(
         db.flush()
         resultado = PedidoOut.model_validate(pedido)
         db.commit()  # Libera el bloqueo, también si se repite el mismo estado.
+        if changed:
+            notices = [EventNotice(type='pedido.changed', id=resultado.id)]
+            if nuevo_estado == 'cancelado':
+                notices += [EventNotice(type='stock.changed', id=line.variante_id) for line in resultado.detalles]
+            publish_committed(db, notices)
         return resultado
     except Exception:
         db.rollback()

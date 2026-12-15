@@ -1,3 +1,4 @@
+from fastapi import Request
 from collections.abc import Generator
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -28,8 +29,13 @@ SessionLocal = sessionmaker(
 )
 
 
-def get_db() -> Generator[Session, None, None]:
+def get_db(request: Request = None) -> Generator[Session, None, None]:
     db = SessionLocal()
+    if request is not None:
+        hub = getattr(request.app.state, 'events', None)
+        if hub is not None and hub.enabled:
+            from app.services.events import PUBLISHER_KEY
+            db.info[PUBLISHER_KEY] = hub
     try:
         yield db
     except Exception:

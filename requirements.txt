@@ -12,3 +12,4 @@ pytest
 httpx
 python-multipart>=0.0.34,<0.1
 redis==8.2.0
+websockets==17.4
