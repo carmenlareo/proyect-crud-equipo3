@@ -274,3 +274,10 @@ Esta consulta no modifica los datos de la tienda.
 La [guía de verificación avanzada](docs/verificacion-avanzado.md) incluye la matriz
 de evidencias, las versiones verificadas y el ejecutor `python scripts/verify_advanced.py`.
 Utiliza PostgreSQL y Redis temporales propios y no modifica la base de desarrollo.
+
+## Interfaz web
+
+Con la API arrancada, abrir http://127.0.0.1:8000/interfaz/ .
+La [guía de interfaz](docs/interfaz.md) explica preparación de cuentas, sesión,
+navegación, archivos y comprobaciones pendientes. Las operaciones completas
+de clientes, catálogo y pedidos se siguen en #54.

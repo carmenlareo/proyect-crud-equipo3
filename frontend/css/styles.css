@@ -1,0 +1,478 @@
+/* 1. Colores y valores compartidos */
+:root {
+  --color-background: #faf8f5;
+  --color-surface: #ffffff;
+  --color-sage: #c9ded2;
+  --color-sage-hover: #b6d2c2;
+  --color-lavender: #e5ddf0;
+  --color-peach: #f3ded2;
+
+  --color-text: #263d35;
+  --color-muted: #52635b;
+  --color-border: #e5e1dc;
+  --color-focus: #665080;
+
+  --radius-card: 24px;
+  --radius-control: 12px;
+  --content-width: 1120px;
+}
+
+
+/* 2. Base de la página */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 24px;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    sans-serif;
+  line-height: 1.6;
+
+  color: var(--color-text);
+  background: var(--color-background);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+}
+
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  cursor: pointer;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+
+/* 3. Foco visible y acceso con teclado */
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+.skip-link {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  z-index: 20;
+
+  padding: 12px 18px;
+  border-radius: var(--radius-control);
+
+  color: var(--color-text);
+  background: var(--color-surface);
+
+  transform: translateY(-180%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+
+/* 4. Cabecera y navegación */
+.site-header {
+  position: relative;
+
+  width: min(var(--content-width), calc(100% - 48px));
+  margin-inline: auto;
+  padding-block: 24px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+
+  border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+  display: inline-flex;
+  flex-direction: column;
+
+  text-decoration: none;
+  line-height: 1.2;
+}
+
+.brand-name {
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.brand-detail {
+  margin-top: 5px;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+#main-navigation {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#main-navigation a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 16px;
+
+  border-radius: var(--radius-control);
+  text-decoration: none;
+  font-weight: 600;
+
+  transition: background-color 160ms ease;
+}
+
+#main-navigation a:hover {
+  background: var(--color-lavender);
+}
+
+#main-navigation a[aria-current] {
+  background: var(--color-sage);
+}
+
+.menu-toggle {
+  min-height: 44px;
+  padding: 10px 16px;
+
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-weight: 600;
+}
+
+
+/* 5. Distribución principal */
+main {
+  flex: 1;
+
+  width: min(var(--content-width), calc(100% - 48px));
+  margin-inline: auto;
+  padding-block: 64px;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: 64px;
+}
+
+.hero {
+  padding-block: 24px;
+}
+
+.eyebrow {
+  margin: 0 0 16px;
+
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+h1,
+h2,
+p {
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  max-width: 9ch;
+  margin: 0;
+
+  font-size: clamp(3rem, 6vw, 5.5rem);
+  font-weight: 750;
+  line-height: 1.05;
+  letter-spacing: -0.055em;
+}
+
+.hero-description {
+  max-width: 38ch;
+  margin-block: 24px 32px;
+
+  color: var(--color-muted);
+  font-size: 1.1rem;
+}
+
+
+/* 6. Botones */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  min-height: 48px;
+  padding: 12px 22px;
+
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: center;
+  text-decoration: none;
+
+  transition:
+    background-color 160ms ease,
+    transform 160ms ease;
+}
+
+.button-primary {
+  color: var(--color-text);
+  background: var(--color-sage);
+}
+
+.button-primary:hover:not(:disabled) {
+  background: var(--color-sage-hover);
+}
+
+.button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.button:disabled {
+  color: var(--color-muted);
+  background: #e8eeea;
+  cursor: not-allowed;
+}
+
+
+/* 7. Tarjeta de acceso */
+.login-section {
+  min-width: 0;
+  padding: clamp(24px, 3vw, 40px);
+
+  border: 1px solid var(--color-border);
+  border-top: 5px solid var(--color-peach);
+  border-radius: var(--radius-card);
+
+  background: var(--color-surface);
+  box-shadow: 0 16px 48px rgb(38 61 53 / 5%);
+}
+
+.section-heading h2 {
+  margin: 0;
+
+  font-size: clamp(1.6rem, 3vw, 2rem);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+
+.section-heading > p:last-child {
+  margin-block: 14px 28px;
+  color: var(--color-muted);
+}
+
+.login-form {
+  display: grid;
+  gap: 20px;
+}
+
+.form-field {
+  display: grid;
+  gap: 8px;
+}
+
+.form-field label {
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.form-field input {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 14px;
+
+  border: 1px solid #9caea3;
+  border-radius: var(--radius-control);
+
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.form-status {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.form-status:empty {
+  display: none;
+}
+
+.login-form .button {
+  width: 100%;
+}
+
+
+/* 8. Pie de página */
+.site-footer {
+  width: min(var(--content-width), calc(100% - 48px));
+  margin-inline: auto;
+  padding-block: 20px;
+
+  border-top: 1px solid var(--color-border);
+
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.site-footer p {
+  margin: 0;
+}
+
+
+/* 9. Tablet y móvil */
+@media (max-width: 900px) {
+  main {
+    max-width: 620px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+    padding-block: 40px;
+  }
+
+  h1 {
+    max-width: 12ch;
+  }
+
+  /*
+   * JavaScript añadirá data-menu-ready cuando el menú
+   * tenga implementados su apertura y cierre.
+   */
+  .site-header[data-menu-ready] .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .site-header[data-menu-ready] #main-navigation {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 10;
+
+    width: min(320px, 100%);
+    padding: 12px;
+
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+
+    border: 1px solid var(--color-border);
+    border-radius: 18px;
+
+    background: var(--color-surface);
+    box-shadow: 0 16px 40px rgb(38 61 53 / 10%);
+  }
+
+  .site-header[data-menu-ready]
+    .menu-toggle[aria-expanded="false"] + #main-navigation {
+    display: none;
+  }
+}
+
+@media (max-width: 480px) {
+  .site-header,
+  main,
+  .site-footer {
+    width: calc(100% - 32px);
+  }
+
+  .site-header {
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-block: 20px;
+  }
+
+  .site-header[data-menu-ready] {
+    flex-wrap: nowrap;
+  }
+
+  .site-header:not([data-menu-ready]) #main-navigation {
+    flex-wrap: wrap;
+  }
+
+  main {
+    padding-block: 28px;
+    gap: 28px;
+  }
+
+  .hero {
+    padding-block: 12px;
+  }
+
+  h1 {
+    font-size: clamp(2.5rem, 12vw, 3.5rem);
+  }
+
+  .login-section {
+    padding: 24px;
+  }
+}
+
+
+/* 10. Respetar la preferencia de reducir movimiento */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+/* Cuenta autenticada */
+.session-panel {
+  display: grid;
+  gap: 16px;
+}
+
+.session-panel h3,
+.session-panel p {
+  margin: 0;
+}
+
+.session-panel h3 {
+  font-size: 1.15rem;
+}
+
+#session-role {
+  color: var(--color-muted);
+}
+
+.form-status[data-state="error"] {
+  color: #973c45;
+}

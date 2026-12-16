@@ -1,8 +1,10 @@
 # Inicializa la aplicacion
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.api.routes import router
 from app.config.config import SessionLocal
@@ -64,3 +66,13 @@ app = FastAPI(
 registrar_exception_handlers(app)
 
 app.include_router(router)
+
+# Localiza frontend desde la ubicación de este archivo.
+FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend"
+
+# Publica únicamente los archivos de la interfaz.
+app.mount(
+    "/interfaz",
+    StaticFiles(directory=str(FRONTEND_DIR), html=True),
+    name="interfaz",
+)
