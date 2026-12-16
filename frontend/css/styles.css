@@ -113,6 +113,9 @@ button {
 .brand {
   display: inline-flex;
   flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  text-align: center;
 
   text-decoration: none;
   line-height: 1.2;
@@ -476,3 +479,305 @@ h1 {
 .form-status[data-state="error"] {
   color: #973c45;
 }
+
+/* Listado de clientes */
+.clients-section {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.clients-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.clients-toolbar h2 {
+  margin: 0;
+}
+
+.table-wrapper {
+  margin-top: 20px;
+  overflow-x: auto;
+}
+
+.clients-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.clients-table caption {
+  padding-bottom: 12px;
+  color: var(--color-muted);
+  text-align: left;
+}
+
+.clients-table th,
+.clients-table td {
+  padding: 14px 12px;
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: top;
+}
+
+.clients-table th {
+  background: var(--color-sage);
+}
+
+.clients-table td {
+  overflow-wrap: anywhere;
+}
+
+/* Alta y paginación de clientes */
+.client-create-form {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 28px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.client-create-form h3 {
+  margin: 0;
+}
+
+.client-create-form fieldset {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.client-create-actions {
+  grid-column: 1 / -1;
+}
+
+.clients-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.form-status[data-state="success"] {
+  color: #2c5e45;
+}
+
+.form-field input[aria-invalid="true"] {
+  border-color: #973c45;
+}
+
+@media (max-width: 768px) {
+  .client-create-form fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Edición y estado de clientes */
+.button-secondary {
+  color: var(--color-text);
+  background: var(--color-lavender);
+}
+
+.button-secondary:hover:not(:disabled) {
+  background: #d7cce6;
+}
+
+.client-row-actions,
+.client-create-actions,
+.client-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.client-state-dialog {
+  width: min(480px, calc(100% - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 28px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  color: var(--color-text);
+  background: var(--color-surface);
+  box-shadow: 0 20px 60px rgb(38 61 53 / 20%);
+}
+
+.client-state-dialog::backdrop {
+  background: rgb(38 61 53 / 35%);
+}
+
+.client-state-dialog h2 {
+  margin-top: 0;
+  font-size: 1.4rem;
+}
+
+.client-dialog-actions {
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+/* Catálogo de modelos y variantes */
+.catalog-section {
+  grid-column: 1 / -1;
+  min-width: 0;
+  padding: clamp(20px, 3vw, 32px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.catalog-models {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 20px;
+  margin-block: 20px;
+}
+
+.catalog-model-card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-background);
+}
+
+.catalog-model-card h3 {
+  margin-top: 0;
+}
+
+.catalog-price {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+
+.catalog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.catalog-editor,
+.catalog-variants {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+.catalog-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  align-items: end;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  gap: 16px;
+  border: 0;
+}
+
+.catalog-full-width {
+  grid-column: 1 / -1;
+}
+
+.form-field select,
+.form-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #9caea3;
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  background: var(--color-surface);
+  font: inherit;
+}
+
+.form-field textarea {
+  resize: vertical;
+}
+
+
+/* Mantener separadas las acciones de estado y existencias en la tabla. */
+.catalog-variant-actions .button {
+  margin: 0.2rem;
+}
+
+
+.orders-draft li {
+  margin-block: 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+#orders-confirm-description {
+  overflow-wrap: anywhere;
+}
+
+#orders-editor .catalog-fields {
+  margin-top: 20px;
+}
+
+
+/* Fotografía original junto al lema, conservando el acceso en su columna. */
+.hero-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.hero-heading h1 {
+  font-size: clamp(2.5rem, 4vw, 4.5rem);
+}
+
+.hero-shoe {
+  min-width: 0;
+  margin: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.hero-shoe img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 600px) {
+  .hero-heading {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .hero-heading h1 {
+    font-size: clamp(2.5rem, 12vw, 3.5rem);
+  }
+
+  .hero-shoe {
+    width: min(100%, 380px);
+  }
+}
+
+
+.realtime-panel {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  background: #edf4ef;
+}
+
+.realtime-panel p { margin: 0; }

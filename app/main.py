@@ -48,8 +48,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="API de Gestión de Zapatería",
-    description="API REST para gestionar clientes, productos, variantes y pedidos. "
+    title="Vico · API de zapatería",
+    description="API REST de Vico para gestionar clientes, productos, variantes y pedidos. "
                 "El canal opcional /ws/events se documenta en docs/websockets.md.",
     version="1.0.0",
     lifespan=lifespan,

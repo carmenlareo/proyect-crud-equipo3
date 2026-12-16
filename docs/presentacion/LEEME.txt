@@ -1,0 +1,12 @@
+VICO — PRESENTACIÓN DE LA API
+
+1. Abrir presentacion-api-vico.html para proyectar.
+2. Abrir guia-equipo.html en una pantalla privada para ensayar.
+3. Ambos HTML son independientes y funcionan sin cuenta ni librerías externas.
+4. La demostración necesita la API en ejecución. Ajustar dirección e ID en cada archivo.
+5. Reparto: Carmen 00–05, Octavio 05–10, Valentina 10–15 e Iván 15–20.
+6. Flechas/espacio: avanzar. N: guion. El cronómetro se inicia manualmente.
+7. Los textos son un guion de la versión final para exposición. Preparar el entorno ficticio y ensayar antes.
+8. contenido-presentacion.json conserva el contenido editable que se utilizó para generar los HTML.
+
+No se incluyen contraseñas, tokens ni datos reales. Los ejemplos no se ejecutan automáticamente.

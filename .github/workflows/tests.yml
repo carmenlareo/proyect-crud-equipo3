@@ -65,6 +65,14 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Test store interface
+        run: node --test frontend/tests/clients.test.cjs frontend/tests/catalog.test.cjs frontend/tests/orders.test.cjs frontend/tests/realtime.test.cjs
+
       - name: Generate temporary JWT secret
         run: |
           JWT_KEY=$(python -c "import secrets; print(secrets.token_hex(32))")

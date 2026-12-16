@@ -4,14 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
 
-  <title>Zapatería · Equipo 3</title>
+  <title>Vico · Zapatería</title>
   <meta
     name="description"
-    content="Acceso a la zapatería del Equipo 3."
+    content="Vico, la zapatería del Equipo 3. Accede a tu espacio."
   >
 
-  <link rel="stylesheet" href="./css/styles.css">
-  <script src="./js/app.js" defer></script>
+  <link rel="stylesheet" href="./css/styles.css?v=54-final">
+  <script src="./js/api.js?v=54-final" defer></script>
+  <script src="./js/catalogo.js?v=54-final" defer></script>
+  <script src="./js/pedidos.js?v=54-final" defer></script>
+  <script src="./js/realtime.js?v=54-final" defer></script>
+  <script src="./js/app.js?v=54-final" defer></script>
 </head>
 
 <body>
@@ -20,9 +24,9 @@
   </a>
 
   <header class="site-header">
-    <a class="brand" href="#inicio" aria-label="Zapatería Equipo 3, inicio">
-      <span class="brand-name">ZAPATERÍA</span>
-      <span class="brand-detail">Equipo 3</span>
+    <a class="brand" href="#inicio" aria-label="Vico. El calzado que te hace crecer. Inicio">
+      <span class="brand-name">Vico</span>
+      <span class="brand-detail">El calzado que te hace crecer</span>
     </a>
 
     <button
@@ -38,7 +42,9 @@
 
     <nav id="main-navigation" aria-label="Navegación principal">
       <a href="#inicio">Inicio</a>
-      <a href="#acceso">Iniciar sesión</a>
+      <a href="#acceso">Mi espacio</a>
+      <a id="catalog-nav" href="#catalog-section" hidden>Catálogo</a>
+      <a id="orders-nav" href="#orders-section" hidden>Pedidos</a>
     </nav>
   </header>
 
@@ -46,7 +52,14 @@
     <section class="hero" id="inicio" aria-labelledby="hero-title">
       <p class="eyebrow">Sol · Terra · Luna</p>
 
-      <h1 id="hero-title">Cada paso cuenta.</h1>
+      <div class="hero-heading">
+        <h1 id="hero-title">Cada paso cuenta.</h1>
+        <figure class="hero-shoe">
+          <img src="./images/vico-zapatilla-logo-transparente.png"
+            alt="Zapatilla Vico en crema y verde salvia con su emblema y logotipo en el lateral"
+            width="1536" height="1024" decoding="async" fetchpriority="high">
+        </figure>
+      </div>
 
       <p class="hero-description">
         Tu zapatería, en un solo lugar.
@@ -133,10 +146,378 @@
         </button>
       </div>
     </section>
+    <section
+      id="clients-section"
+      class="clients-section"
+      aria-labelledby="clients-title"
+      hidden
+    >
+      <div class="clients-toolbar">
+        <h2 id="clients-title">Clientes</h2>
+
+        <button
+          id="clients-refresh"
+          class="button button-primary"
+          type="button"
+        >
+          Actualizar listado
+        </button>
+      </div>
+
+      <form
+        id="clients-create-form"
+        class="client-create-form"
+        aria-labelledby="clients-create-title"
+        method="post"
+      >
+        <h3 id="clients-create-title">Nuevo cliente</h3>
+        <fieldset id="clients-create-fields" aria-labelledby="clients-create-title">
+          <div class="form-field">
+            <label for="client-name">Nombre</label>
+            <input id="client-name" name="nombre" type="text"
+              autocomplete="name" maxlength="120" required>
+          </div>
+          <div class="form-field">
+            <label for="client-email">Correo electrónico del cliente</label>
+            <input id="client-email" name="email" type="email"
+              autocomplete="email" maxlength="254" required>
+          </div>
+          <div class="form-field">
+            <label for="client-phone">Teléfono (opcional)</label>
+            <input id="client-phone" name="telefono" type="tel"
+              autocomplete="tel" maxlength="30">
+          </div>
+          <div class="client-create-actions">
+            <button id="clients-create-submit" class="button button-primary" type="submit">
+              Crear cliente
+            </button>
+            <button id="client-edit-cancel" class="button button-secondary" type="button" hidden>
+              Cancelar edición
+            </button>
+          </div>
+        </fieldset>
+        <p id="clients-create-status" class="form-status" role="status"
+          aria-live="polite" aria-atomic="true"></p>
+      </form>
+
+      <p
+        id="clients-status"
+        class="form-status"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      ></p>
+
+      <p id="clients-action-status" class="form-status" role="status"
+        aria-live="polite" aria-atomic="true"></p>
+
+      <div
+        id="clients-table-wrapper"
+        class="table-wrapper"
+        role="region"
+        aria-label="Listado de clientes"
+        tabindex="0"
+        hidden
+      >
+        <table class="clients-table">
+          <caption>Clientes registrados</caption>
+          <thead>
+            <tr>
+              <th scope="col">Nombre</th>
+              <th scope="col">Correo electrónico</th>
+              <th scope="col">Teléfono</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="clients-body"></tbody>
+        </table>
+      </div>
+
+      <nav id="clients-pagination" class="clients-pagination"
+        aria-label="Paginación de clientes" hidden>
+        <button id="clients-previous" class="button button-primary" type="button" disabled>
+          Anterior
+        </button>
+        <span id="clients-page-label">Página 1</span>
+        <button id="clients-next" class="button button-primary" type="button" disabled>
+          Siguiente
+        </button>
+      </nav>
+    </section>
+    <section id="catalog-section" class="catalog-section" aria-labelledby="catalog-title" hidden>
+      <div class="clients-toolbar">
+        <h2 id="catalog-title">Catálogo de Vico</h2>
+        <button id="catalog-refresh" class="button button-primary" type="button">Actualizar catálogo</button>
+      </div>
+      <div id="catalog-model-filter-field" class="form-field">
+        <label for="catalog-model-filter">Estado de los modelos</label>
+        <select id="catalog-model-filter">
+          <option value="">Todos</option><option value="true">Activos</option><option value="false">Inactivos</option>
+        </select>
+      </div>
+      <p id="catalog-status" class="form-status" role="status" aria-live="polite"></p>
+      <p id="catalog-action-status" class="form-status" role="status" aria-live="polite"></p>
+      <div id="catalog-models" class="catalog-models"></div>
+      <nav class="clients-pagination" aria-label="Paginación de modelos">
+        <button id="catalog-model-previous" class="button button-secondary" type="button">Modelos anteriores</button>
+        <span id="catalog-model-page">Página 1</span>
+        <button id="catalog-model-next" class="button button-secondary" type="button">Más modelos</button>
+      </nav>
+
+      <div id="catalog-model-editor" class="catalog-editor" hidden>
+        <h3 id="catalog-model-title">Registrar modelo</h3>
+        <p id="catalog-model-note"></p>
+        <form id="catalog-model-form" aria-labelledby="catalog-model-title" method="post">
+          <fieldset id="catalog-model-fields" class="catalog-fields" aria-labelledby="catalog-model-title">
+            <div class="form-field">
+              <label for="catalog-model-name">Nombre del modelo</label>
+              <select id="catalog-model-name" required>
+                <option value="Zapatilla Sol">Zapatilla Sol</option>
+                <option value="Zapato Terra">Zapato Terra</option>
+                <option value="Bota Luna">Bota Luna</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="catalog-model-price">Precio del modelo (EUR)</label>
+              <input id="catalog-model-price" type="number" min="0.01" max="99999999.99" step="0.01" required>
+            </div>
+            <div class="form-field">
+              <label for="catalog-model-brand">Marca (opcional)</label>
+              <input id="catalog-model-brand" type="text" maxlength="80">
+            </div>
+            <div class="form-field catalog-full-width">
+              <label for="catalog-model-description">Descripción (opcional)</label>
+              <textarea id="catalog-model-description" rows="3"></textarea>
+            </div>
+            <div class="catalog-actions catalog-full-width">
+              <button id="catalog-model-save" class="button button-primary" type="submit">Registrar modelo</button>
+              <button id="catalog-model-cancel" class="button button-secondary" type="button" hidden>Cancelar edición de modelo</button>
+            </div>
+          </fieldset>
+        </form>
+        <p id="catalog-model-status" class="form-status" role="status" aria-live="polite"></p>
+      </div>
+
+      <section id="catalog-variants" class="catalog-variants" aria-labelledby="catalog-variants-title" hidden>
+        <h3 id="catalog-variants-title" tabindex="-1">Variantes</h3>
+        <p id="catalog-variants-price"></p>
+        <form id="catalog-filters" aria-label="Filtros de variantes">
+          <fieldset id="catalog-filter-fields" class="catalog-fields" aria-label="Filtros de variantes">
+            <div class="form-field">
+              <label for="catalog-filter-size">Filtrar por talla</label>
+              <select id="catalog-filter-size">
+                <option value="">Todas</option>
+                <option value="36">36</option><option value="37">37</option><option value="38">38</option><option value="39">39</option><option value="40">40</option>
+              </select>
+            </div>
+            <div class="form-field">
+              <label for="catalog-filter-color">Filtrar por color</label>
+              <select id="catalog-filter-color">
+                <option value="">Todos</option><option value="negro">Negro</option><option value="blanco">Blanco</option><option value="rojo">Rojo</option>
+              </select>
+            </div>
+            <div id="catalog-filter-active-field" class="form-field">
+              <label for="catalog-filter-active">Estado de la variante</label>
+              <select id="catalog-filter-active"><option value="">Todos</option><option value="true">Activas</option><option value="false">Inactivas</option></select>
+            </div>
+            <div class="form-field">
+              <label for="catalog-filter-available">Disponibilidad</label>
+              <select id="catalog-filter-available"><option value="">Todas</option><option value="true">Disponible</option><option value="false">No disponible</option></select>
+            </div>
+            <button class="button button-primary" type="submit">Aplicar filtros</button>
+          </fieldset>
+        </form>
+        <p id="catalog-variants-status" class="form-status" role="status" aria-live="polite"></p>
+        <div id="catalog-variants-table" class="table-wrapper" role="region" aria-label="Variantes del modelo" tabindex="0" hidden>
+          <table class="clients-table">
+            <caption>Variantes y existencias del modelo seleccionado</caption>
+            <thead><tr>
+              <th scope="col">SKU</th><th scope="col">Talla</th><th scope="col">Color</th>
+              <th scope="col">Stock</th><th scope="col">Estado</th><th scope="col">Disponibilidad</th>
+              <th id="catalog-variant-actions-heading" scope="col">Acciones</th>
+            </tr></thead>
+            <tbody id="catalog-variants-body"></tbody>
+          </table>
+        </div>
+        <nav class="clients-pagination" aria-label="Paginación de variantes">
+          <button id="catalog-variant-previous" class="button button-secondary" type="button">Variantes anteriores</button>
+          <span id="catalog-variant-page">Página 1</span>
+          <button id="catalog-variant-next" class="button button-secondary" type="button">Más variantes</button>
+        </nav>
+        <div id="catalog-variant-editor" class="catalog-editor" hidden>
+          <h4 id="catalog-variant-create-title">Nueva variante</h4>
+          <p>El SKU se genera automáticamente. El precio es el del modelo. Tallas de la 36 a la 40; colores negro, blanco y rojo.</p>
+          <form id="catalog-variant-form" aria-labelledby="catalog-variant-create-title" method="post">
+            <fieldset id="catalog-variant-fields" class="catalog-fields" aria-labelledby="catalog-variant-create-title">
+              <div class="form-field">
+                <label for="catalog-variant-size">Talla de la nueva variante</label>
+                <select id="catalog-variant-size" required><option value="36">36</option><option value="37">37</option><option value="38">38</option><option value="39">39</option><option value="40">40</option></select>
+              </div>
+              <div class="form-field">
+                <label for="catalog-variant-color">Color de la nueva variante</label>
+                <select id="catalog-variant-color" required><option value="negro">Negro</option><option value="blanco">Blanco</option><option value="rojo">Rojo</option></select>
+              </div>
+              <div class="form-field">
+                <label for="catalog-variant-stock">Stock inicial</label>
+                <input id="catalog-variant-stock" type="number" min="0" max="2147483647" step="1" value="0" required>
+              </div>
+              <button id="catalog-variant-save" class="button button-primary" type="submit">Crear variante</button>
+            </fieldset>
+          </form>
+          <p id="catalog-variant-status" class="form-status" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+    </section>
+    <aside id="realtime-panel" class="catalog-section realtime-panel" aria-label="Estado de las actualizaciones automáticas" hidden>
+      <p id="realtime-status" class="form-status" role="status" aria-live="polite"></p>
+      <button id="realtime-reconnect" class="button button-secondary" type="button">Reconectar avisos</button>
+      <p>Los avisos refrescan los datos; no guardan formularios ni reservan stock. Puedes seguir usando los botones de actualización.</p>
+    </aside>
+    <section id="orders-section" class="catalog-section" aria-labelledby="orders-title" hidden>
+      <div class="catalog-actions">
+        <h2 id="orders-title">Pedidos de Vico</h2>
+        <button id="orders-refresh" class="button button-secondary" type="button">Actualizar pedidos</button>
+      </div>
+      <div class="catalog-editor" id="orders-editor">
+        <h3>Nuevo pedido</h3>
+        <p>Añade una o varias variantes. El servidor comprueba existencias y calcula los importes al confirmar.</p>
+        <button id="orders-refresh-options" class="button button-secondary" type="button">Actualizar clientes y modelos del pedido</button>
+        <div class="catalog-fields">
+          <div class="form-field">
+            <label for="orders-client">Cliente del pedido</label>
+            <select id="orders-client"><option value="">Selecciona cliente</option></select>
+          </div>
+          <div class="form-field">
+            <label for="orders-model">Modelo para el pedido</label>
+            <select id="orders-model"><option value="">Selecciona modelo</option></select>
+          </div>
+          <div class="form-field">
+            <label for="orders-variant">Variante para el pedido</label>
+            <select id="orders-variant"><option value="">Selecciona variante</option></select>
+          </div>
+          <div class="form-field">
+            <label for="orders-quantity">Unidades para el pedido</label>
+            <input id="orders-quantity" type="number" min="1" max="2147483647" step="1" value="1" required>
+          </div>
+          <button id="orders-add" class="button button-secondary" type="button">Añadir al pedido</button>
+        </div>
+        <ul id="orders-lines" class="orders-draft" aria-label="Líneas del nuevo pedido"></ul>
+        <p id="orders-form-status" class="form-status" role="status" aria-live="polite"></p>
+        <button id="orders-review" class="button button-primary" type="button">Revisar pedido</button>
+      </div>
+      <div class="catalog-editor">
+        <h3>Listado de pedidos</h3>
+        <form id="orders-filters" aria-label="Filtros de pedidos">
+          <fieldset id="orders-filter-fields" class="catalog-fields" aria-label="Filtros de pedidos">
+            <div class="form-field" id="orders-filter-client-field">
+              <label for="orders-filter-client">Filtrar pedidos por cliente</label>
+              <select id="orders-filter-client"><option value="">Todos los clientes</option></select>
+            </div>
+            <div class="form-field">
+              <label for="orders-filter-state">Estado del pedido</label>
+              <select id="orders-filter-state"><option value="">Todos</option><option value="pendiente">Pendiente</option><option value="completado">Completado</option><option value="cancelado">Cancelado</option></select>
+            </div>
+            <div class="form-field">
+              <label for="orders-filter-from">Pedidos desde (hora local)</label>
+              <input id="orders-filter-from" type="datetime-local" step="1">
+            </div>
+            <div class="form-field">
+              <label for="orders-filter-to">Pedidos hasta (hora local)</label>
+              <input id="orders-filter-to" type="datetime-local" step="1">
+            </div>
+            <button class="button button-secondary" type="submit">Filtrar pedidos</button>
+          </fieldset>
+        </form>
+        <p>Las fechas incluyen ambos límites. Los importes son los guardados al crear cada pedido.</p>
+        <button id="orders-export" class="button button-secondary" type="button" aria-describedby="orders-export-help">Descargar CSV de pedidos</button>
+        <p id="orders-export-help">Descarga todos los pedidos permitidos por tu cuenta que coincidan con los filtros seleccionados, aunque ocupen varias páginas. No necesitas pulsar Filtrar pedidos antes de descargar.</p>
+        <p id="orders-export-status" class="form-status" role="status" aria-live="polite"></p>
+        <p id="orders-status" class="form-status" role="status" aria-live="polite"></p>
+        <p id="orders-action-status" class="form-status" role="status" aria-live="polite"></p>
+        <div id="orders-table" class="table-wrapper" tabindex="0" role="region" aria-label="Listado de pedidos" hidden>
+          <table class="clients-table">
+            <caption>Pedidos e importes históricos</caption>
+            <thead><tr><th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Fecha</th><th scope="col">Estado</th><th scope="col">Total</th><th scope="col">Acciones</th></tr></thead>
+            <tbody id="orders-body"></tbody>
+          </table>
+        </div>
+        <nav class="clients-pagination" aria-label="Paginación de pedidos">
+          <button id="orders-previous" class="button button-secondary" type="button">Pedidos anteriores</button>
+          <span id="orders-page">Página 1</span>
+          <button id="orders-next" class="button button-secondary" type="button">Más pedidos</button>
+        </nav>
+      </div>
+      <section id="orders-detail" class="catalog-editor" aria-labelledby="orders-detail-title" hidden>
+        <h3 id="orders-detail-title" tabindex="-1">Detalle del pedido</h3>
+        <div id="orders-detail-content"></div>
+      </section>
+    </section>
   </main>
 
+  <dialog id="client-state-dialog" class="client-state-dialog"
+    aria-labelledby="client-state-title" aria-describedby="client-state-description">
+    <form id="client-state-form" method="dialog">
+      <h2 id="client-state-title">Cambiar estado del cliente</h2>
+      <p id="client-state-description"></p>
+      <p id="client-state-status" class="form-status" role="status"
+        aria-live="polite" aria-atomic="true"></p>
+      <div class="client-dialog-actions">
+        <button id="client-state-cancel" class="button button-secondary" type="button">
+          Cancelar
+        </button>
+        <button id="client-state-confirm" class="button button-primary" type="submit">
+          Confirmar
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="catalog-state-dialog" class="client-state-dialog"
+    aria-labelledby="catalog-state-title" aria-describedby="catalog-state-description">
+    <form id="catalog-state-form" method="dialog">
+      <h2 id="catalog-state-title">Cambiar estado</h2>
+      <p id="catalog-state-description"></p>
+      <p id="catalog-state-status" class="form-status" role="status" aria-live="polite"></p>
+      <div class="client-dialog-actions">
+        <button id="catalog-state-cancel" class="button button-secondary" type="button">Cancelar cambio de catálogo</button>
+        <button id="catalog-state-confirm" class="button button-primary" type="submit">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="catalog-stock-dialog" class="client-state-dialog" aria-labelledby="catalog-stock-title" aria-describedby="catalog-stock-description">
+    <form id="catalog-stock-form" method="dialog">
+      <h2 id="catalog-stock-title">Modificar stock</h2>
+      <p id="catalog-stock-description"></p>
+      <div class="form-field">
+        <label for="catalog-stock-quantity">Variación de unidades</label>
+        <input id="catalog-stock-quantity" type="number" step="1" min="-2147483647" max="2147483647" required aria-describedby="catalog-stock-help catalog-stock-preview">
+        <p id="catalog-stock-help"></p>
+      </div>
+      <p id="catalog-stock-preview" role="status" aria-live="polite"></p>
+      <p id="catalog-stock-status" class="form-status" role="status" aria-live="polite"></p>
+      <div class="client-dialog-actions">
+        <button id="catalog-stock-cancel" class="button button-secondary" type="button">Cancelar cambio de stock</button>
+        <button id="catalog-stock-confirm" class="button button-primary" type="submit">Confirmar stock</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="orders-dialog" class="client-state-dialog" aria-labelledby="orders-confirm-title" aria-describedby="orders-confirm-description">
+    <form id="orders-confirm-form" method="dialog">
+      <h2 id="orders-confirm-title">Confirmar pedido</h2>
+      <p id="orders-confirm-description"></p>
+      <p id="orders-confirm-status" class="form-status" role="status" aria-live="polite"></p>
+      <div class="client-dialog-actions">
+        <button id="orders-cancel" class="button button-secondary" type="button">Volver sin guardar pedido</button>
+        <button id="orders-confirm" class="button button-primary" type="submit">Confirmar pedido</button>
+      </div>
+    </form>
+  </dialog>
+
   <footer class="site-footer">
-    <p>Zapatería · Equipo 3</p>
+    <p>Vico · Equipo 3</p>
   </footer>
 </body>
 </html>
