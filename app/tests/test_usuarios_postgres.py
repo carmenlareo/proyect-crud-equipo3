@@ -9,7 +9,7 @@ from app.tests.conftest import TEST_DATABASE_URL
 @pytest.fixture(scope="session")
 def test_engine(_setup_postgres_test_database):
     # Depend explicitly on the one shared database lifecycle from conftest.
-    engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True)
+    engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True, hide_parameters=True)
     try:
         with engine.connect() as conn:
             assert conn.scalar(text("SELECT current_database()")) == "zapateria_test"

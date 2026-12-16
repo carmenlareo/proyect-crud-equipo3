@@ -3,9 +3,10 @@
 ## Alcance
 
 Se verifica el candidato que incluye JWT, permisos, caché y avisos WebSocket.
-La implementación de #51 está en la PR #90; mientras no esté integrada, #52
-no debe considerarse cerrada en develop. La automatización de CI de #15 es otra
-tarea: este documento y su ejecutor permiten reproducir la comprobación local.
+La PR #90 de #51 ya está integrada en develop. Esta entrega incorpora además
+la automatización de Valentina (#15, PR #91) y la adapta para ejecutar la suite
+completa en un job con PostgreSQL y Redis exclusivos e informe JUnit.
+La tarjeta #52 queda pendiente de la integración de su propia PR.
 
 ## Requisitos y evidencias
 
@@ -32,7 +33,7 @@ configura zapateria_dev. Comprobar primero que se usa el entorno del proyecto:
 
 ```bash
 python --version
-python -m pip install -r requirements-verified.txt
+python -m pip install -r requirements.txt
 ```
 
 Obtener las imágenes oficiales fijadas si todavía no están disponibles:
@@ -138,7 +139,7 @@ no se sustituyeron las dependencias generales acordadas en requirements.txt.
 Los informes completos se generan localmente y están excluidos de Git.
 
 La evidencia valida este candidato en un entorno temporal. Para cerrar la
-tarjeta, integrar primero #90 y después la PR de #52, comprobar el árbol final
+tarjeta, integrar la PR de #52, comprobar el árbol final
 y conservar el informe. No equivale a una instalación local de cada integrante.
 
 ### Correcciones comprobadas en esta entrega
@@ -154,3 +155,14 @@ y conservar el informe. No equivale a una instalación local de cada integrante.
 
 Las versiones registradas representan el entorno utilizado; no se ha repetido
 la instalación de todas las dependencias en un entorno vacío.
+
+## Verificación tras incorporar PR #91 (16/12/2026)
+
+Resultado: **525 pruebas y 138 subpruebas superadas**, sin fallos,
+errores ni casos omitidos. Duración pytest: 110.51 s. Los contenedores propios
+se eliminaron y la huella Python/SQL coincide con el código probado.
+Se mantienen las versiones del entorno local registradas en la evidencia.
+
+[Resumen actualizado](evidencias/verificacion-avanzado-2026-12-16.json).
+La evidencia anterior del 15/12 se conserva como historial. Actions comprueba
+además la instalación desde requirements.txt en un entorno Ubuntu limpio.
