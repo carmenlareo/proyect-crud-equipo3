@@ -16,6 +16,10 @@ def web_client(monkeypatch):
 @pytest.mark.parametrize("path,content_type,marker", [
     ("/interfaz/", "text/html", 'id="login-form"'),
     ("/interfaz/css/styles.css", "text/css", "--color-sage"),
+    ("/interfaz/js/api.js", "text/javascript", "requestApi"),
+    ("/interfaz/js/catalogo.js", "text/javascript", "createCatalogController"),
+    ("/interfaz/js/pedidos.js", "text/javascript", "createOrdersController"),
+    ("/interfaz/js/realtime.js", "text/javascript", "createRealtimeController"),
     ("/interfaz/js/app.js", "text/javascript", '"/auth/login"'),
 ])
 def test_ui_resources_are_served(web_client, path, content_type, marker):

@@ -1,8 +1,7 @@
 # Avisos de stock y pedidos por WebSocket — #51
 
 Canal opcional basado en los permisos de #49 y Redis de #50. Se activa mediante
-WS_ENABLED y permanece desactivado por defecto. La interfaz web corresponde
-a una entrega separada (#53).
+WS_ENABLED y permanece desactivado por defecto. La interfaz web se integra en #54; su uso y comprobaciones están en docs/interfaz.md.
 
 ## Qué hace
 
@@ -84,9 +83,9 @@ conexión, vuelve a suscribirse y solicita resincronización a los clientes.
 - 1011 o pérdida de red: recuperar cuando la API esté disponible y reconectar
   con espera progresiva; después de cada conexión volver a consultar REST.
 
-La reconexión de la interfaz corresponde al consumidor del protocolo, todavía
-sin implementar como pantalla en #53. Las pruebas verifican conexiones del
-cliente de pruebas y una conexión de red real, no una interfaz de navegador.
+La reconexión del consumidor web está implementada en frontend/js/realtime.js (#54).
+Sus pruebas de controlador y navegador se documentan en docs/interfaz.md; las pruebas
+del servidor descritas aquí conservan su propio alcance.
 
 ## Activación local
 

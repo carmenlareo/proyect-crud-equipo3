@@ -1,4 +1,4 @@
-# Proyecto CRUD — Equipo 3
+# Vico — Proyecto CRUD del Equipo 3
 
 Proyecto colaborativo del Bootcamp de Inteligencia Artificial.
 
@@ -9,10 +9,10 @@ Proyecto colaborativo del Bootcamp de Inteligencia Artificial.
 - Octavio
 - Valentina
 
-## Zapatería: catálogo y pedidos
+## Vico: catálogo y pedidos
 
 API REST desarrollada con FastAPI, SQLAlchemy y PostgreSQL
-para gestionar una tienda de calzado.
+para gestionar Vico, una tienda de calzado.
 
 Funcionalidades implementadas:
 
@@ -279,5 +279,11 @@ Utiliza PostgreSQL y Redis temporales propios y no modifica la base de desarroll
 
 Con la API arrancada, abrir http://127.0.0.1:8000/interfaz/ .
 La [guía de interfaz](docs/interfaz.md) explica preparación de cuentas, sesión,
-navegación, archivos y comprobaciones pendientes. Las operaciones completas
-de clientes, catálogo y pedidos se siguen en #54.
+navegación, clientes, catálogo, stock, pedidos, CSV y actualización automática.
+Las pruebas de interfaz se ejecutan con Node.js 22, sin paquetes adicionales.
+
+## Presentación del equipo
+
+- [Presentación HTML de la API](docs/presentacion/presentacion-api-vico.html).
+- [Guion detallado para los cuatro integrantes](docs/presentacion/guia-equipo.html).
+- [Guion en PDF](docs/presentacion/guion-equipo-vico.pdf).
