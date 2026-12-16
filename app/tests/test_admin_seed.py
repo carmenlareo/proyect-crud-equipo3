@@ -1,3 +1,6 @@
+import os
+from unittest.mock import patch
+from app.services.seed_admin import ensure_initial_admin
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -30,22 +33,9 @@ def crear_admin_si_no_existe(
     password: str,
     nombre: str = "Administrador Inicial",
 ) -> Usuario:
-    email_limpio = email.strip().lower()
-    existing = db.query(Usuario).filter(Usuario.email == email_limpio).first()
-    if existing is not None:
-        return existing
-
-    admin = Usuario(
-        email=email_limpio,
-        nombre=nombre,
-        password_hash=hash_password(password),
-        rol="admin",
-        activo=True,
-    )
-    db.add(admin)
-    db.commit()
-    db.refresh(admin)
-    return admin
+    # Verify production initialization instead of maintaining a duplicate helper.
+    with patch.dict(os.environ, {"ADMIN_EMAIL":email, "ADMIN_PASSWORD":password, "ADMIN_NOMBRE":nombre}):
+        return ensure_initial_admin(db)
 
 
 def test_alta_inicial_admin_es_idempotente_y_permite_login(client: TestClient):

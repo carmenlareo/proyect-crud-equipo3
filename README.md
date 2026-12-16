@@ -186,27 +186,24 @@ deactivate
 
 ## Cómo ejecutar las pruebas
 
-Las pruebas automatizadas utilizan una base PostgreSQL
-independiente llamada `zapateria_test`.
-
-Desde la raíz del proyecto y con el entorno virtual activo:
+Con Python 3.12 y Docker Desktop iniciado con contenedores Linux, desde la raíz:
 
 ```bash
-python -m pytest app/tests -q
+python scripts/verify_advanced.py
 ```
 
-Resultado comprobado el 14/12/2026:
+El ejecutor crea PostgreSQL y Redis temporales exclusivos, prepara los datos,
+ejecuta toda la suite y elimina sus contenedores. No modifica `zapateria_dev`.
+Activa internamente `RUN_FULL_POSTGRES_TESTS=1`; la suite completa se bloquea
+sin esa opción para evitar recrear una base compartida por accidente.
 
-```text
-237 passed, 87 skipped, 11 subtests passed in 5.79s
-```
+Resultado del 15/12/2026 en Windows, Python 3.12.10 y Docker Linux:
+**525 pruebas y 138 subpruebas superadas, sin errores, fallos ni casos omitidos**.
+Duración de pytest: 76,72 s. No se comprobó una instalación desde cero del entorno.
 
-Las pruebas omitidas no se consideran verificadas.
-
-La preparación, el aislamiento y las medidas de seguridad
-se explican en:
-
-[Cómo ejecutar las pruebas](docs/pruebas.md).
+Consulta la [guía avanzada](docs/verificacion-avanzado.md), su matriz de evidencias
+y el [historial de pruebas](docs/pruebas.md). Los informes completos se guardan
+localmente en `output/advanced-verification/` y no se publican en Git.
 
 ## Ejemplo de uso
 
@@ -271,3 +268,9 @@ Esta consulta no modifica los datos de la tienda.
 - [Gestión de pedidos](docs/pedidos.md).
 - [Errores HTTP](docs/errores-http.md).
 - [Sistema de logging](docs/logging.md).
+
+## Verificación avanzada reproducible
+
+La [guía de verificación avanzada](docs/verificacion-avanzado.md) incluye la matriz
+de evidencias, las versiones verificadas y el ejecutor `python scripts/verify_advanced.py`.
+Utiliza PostgreSQL y Redis temporales propios y no modifica la base de desarrollo.

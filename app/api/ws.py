@@ -1,3 +1,4 @@
+from anyio import CancelScope
 """Canal de avisos autenticado; no recibe órdenes de escritura."""
 import asyncio
 import json
@@ -129,7 +130,10 @@ async def events_socket(websocket: WebSocket):
                         await websocket.send_json(event)
             else:
                 queued.cancel()
-                await asyncio.gather(queued, return_exceptions=True)
+                # Preserve the enclosing ASGI cancellation while draining the
+                # cancelled queue task; do not leak an unrelated cancellation.
+                with CancelScope(shield=True):
+                    await asyncio.gather(queued, return_exceptions=True)
             queued = None
             if monotonic() >= next_resync:
                 await websocket.send_json({'type':'heartbeat', 'resync_required':True,
@@ -150,4 +154,5 @@ async def events_socket(websocket: WebSocket):
         for task in (receiver, queued):
             if task is not None and not task.done():
                 task.cancel()
-        await asyncio.gather(*(task for task in (receiver, queued) if task is not None), return_exceptions=True)
+        with CancelScope(shield=True):
+            await asyncio.gather(*(task for task in (receiver, queued) if task is not None), return_exceptions=True)

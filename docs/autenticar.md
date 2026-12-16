@@ -1,54 +1,90 @@
-# Autenticación JWT y comprobación de pruebas (Issue #26)
+# Autenticación JWT — Equipo 3
 
-Documentación técnica y evidencias de ejecución del sistema de autenticación basado en **JWT** (`PyJWT`) y hash de contraseñas con **`bcrypt`**, ejecutado contra la base de datos aislada `zapateria_test` sin alterar `zapateria_dev`.
+## Preparación
 
----
+Configurar en el `.env` privado las variables PostgreSQL de `.env.example` y:
 
-## 1. Arquitectura y archivos implementados
+| Variable | Uso |
+|---|---|
+| JWT_SECRET_KEY | Secreto aleatorio privado de firma; no compartir ni guardar en Git |
+| JWT_ALGORITHM | HS256 en la configuración acordada |
+| ACCESS_TOKEN_EXPIRE_MINUTES | 60 por defecto |
 
-Se ha seguido la convención de estructura existente en el proyecto:
+Para generar un secreto local se puede usar `secrets.token_hex(32)` desde Python;
+guardar el resultado solo en el entorno privado. No usar la clave de un ejemplo
+como contraseña o secreto real. La aplicación no arranca con el secreto vacío.
 
-- **`app/services/auth_service.py`**: generación y verificación de hashes con `bcrypt`, creación y decodificación de tokens JWT con algoritmo explícito (`HS256`), caducidad (`exp`) y secreto configurado por entorno (`JWT_SECRET_KEY`), además de validación de credenciales (`authenticate_user`).
-- **`app/api/dependencies.py`**: esquema `OAuth2PasswordBearer(tokenUrl="/auth/login")` integrado con Swagger UI y dependencias `get_current_user` y `require_admin`.
-- **`app/api/routers/auth.py`**:
-  - `POST /auth/login`: recibe credenciales mediante `OAuth2PasswordRequestForm`, normaliza el correo (`strip().lower()`) y devuelve `access_token` (`bearer`).
-  - `GET /auth/me`: devuelve el perfil del usuario autenticado (`UsuarioResponse`).
-- **`app/tests/test_auth.py`**: suite de pruebas automatizadas sobre `zapateria_test`.
+En una base nueva aplicar 001 una vez. Para las cuentas de acceso y la ficha
+vinculada aplicar 004_usuarios.sql y 005_sqlcliente_usuario.sql una sola vez.
+No volver a crear las cinco tablas de negocio sobre una base existente.
+Cache/WebSocket requieren además 006_cache_catalogo.sql cuando se activen.
 
----
+## Cuenta inicial de administrador
 
-## 2. Reglas de seguridad y respuestas coherentes
+El helper existente `app/services/seed_admin.py` crea una cuenta inicial desde
+ADMIN_EMAIL, ADMIN_PASSWORD y ADMIN_NOMBRE. Esas variables se guardan únicamente
+en el entorno privado; no hay credenciales iniciales fijas ni un registro público
+de administradores. Si la cuenta existe, se conserva; no se cambia su rol ni su
+contraseña automáticamente.
 
-| Escenario | Endpoint | Código HTTP | Respuesta / Comportamiento |
-| :--- | :--- | :---: | :--- |
-| Credenciales válidas (usuario activo) | `POST /auth/login` | `200 OK` | Devuelve `access_token` y `token_type: "bearer"`. |
-| Contraseña incorrecta o email inexistente | `POST /auth/login` | `401 Unauthorized` | `"Email o contraseña incorrectos"` (no revela si la cuenta existe). |
-| Usuario inactivo (`activo = False`) | `POST /auth/login` | `401 Unauthorized` | `"Email o contraseña incorrectos"` (respuesta homogénea). |
-| Token válido en cabecera `Authorization` | `GET /auth/me` | `200 OK` | Devuelve `id`, `email`, `nombre`, `rol` y `activo`. |
-| Token ausente, alterado o caducado | `GET /auth/me` | `401 Unauthorized` | `"Credenciales inválidas o token expirado"`. |
+Después de preparar la configuración y las tablas, se puede invocar desde Python:
 
-> **Nota sobre control de intentos en `/auth/login`:** Queda registrado como ampliación futura en el backlog según el alcance acordado para esta entrega.
+```python
+from dotenv import load_dotenv
+load_dotenv()
+from app.config.config import SessionLocal
+from app.services.seed_admin import ensure_initial_admin
 
----
+with SessionLocal() as db:
+    account = ensure_initial_admin(db)
+    if account is None:
+        print("Configurar ADMIN_EMAIL y ADMIN_PASSWORD en el entorno privado")
+    elif account.rol != "admin":
+        print("La cuenta existente se conserva; revisar su rol con el equipo")
+    else:
+        print("Cuenta inicial de administración disponible")
+```
 
-## 3. Comandos ejecutados y resultados
+Este procedimiento modifica la base elegida: ejecutarlo únicamente al preparar
+una instalación autorizada. No se ejecutó sobre zapateria_dev durante #52; las
+pruebas usan cuentas ficticias en la instancia temporal.
 
-### Ejecución de la suite de autenticación en `zapateria_test`
+## Login y Swagger
 
-Se emplea una clave `JWT_SECRET_KEY` de al menos 32 bytes para cumplir con la recomendación de longitud HMAC-SHA256 (RFC 7518 Section 3.2) y evitar advertencias de `PyJWT`:
+`POST /auth/login` recibe un formulario OAuth2: `username` contiene el correo de
+la cuenta y `password` su contraseña. No recibe un cuerpo JSON. Con credenciales
+válidas devuelve `access_token` y `token_type="bearer"`.
 
+En `/docs`, pulsar Authorize e introducir ese correo en username y la contraseña.
+Después ejecutar `GET /auth/me` para comprobar la cuenta autenticada. En clientes
+HTTP, enviar `Authorization: Bearer <token privado>`. No publicar tokens ni incluirlos
+en URLs, capturas, commits o informes.
+
+| Situación | Respuesta |
+|---|---|
+| Login válido y cuenta activa | 200 con token |
+| Correo/contraseña incorrectos o cuenta inactiva | 401, respuesta homogénea |
+| Token ausente, inválido, expirado o cuenta inexistente/inactiva | 401 |
+| Rol insuficiente o pedido ajeno | 403 |
+| Token válido en /auth/me | Datos de la propia cuenta, sin hash de contraseña |
+
+Los roles son admin y usuario; cliente es la ficha de negocio vinculada. El rol
+actual se consulta en PostgreSQL. Un claim admin antiguo no concede permisos si
+la cuenta fue degradada. Matriz completa: [permisos.md](permisos.md).
+
+## Pruebas
+
+Usar la [verificación avanzada](verificacion-avanzado.md) para ejecutar toda la
+suite con PostgreSQL/Redis temporales, sin cambiar .env ni zapateria_dev:
 
 ```bash
+python scripts/verify_advanced.py
+```
 
-JWT_SECRET_KEY="clave-de-prueba-super-segura-32chars!" PYTHONPATH=. pytest app/tests/test_auth.py -v
+La evidencia incluye login y /auth/me, contraseña incorrecta, cuenta inactiva,
+caducidad, rol actual, propiedad de pedidos y el helper real de alta inicial
+idempotente. El comando prepara su propia configuración de prueba. La suite
+completa requiere activación explícita y no debe apuntar a una base compartida.
 
-
-```todos los test PASSED =================================== 102 passed, 28 skipped, 11 subtests passed in 30.18s ===================================
-
-PYTHONPATH=. pytest app/tests -v
-
-python -m pytest
-
-para ejecutar 005_sqlcliente_usuario.sql
-
-psql -U <usuario> -h <host> -d <nombre_bd> -f ruta/al/archivo/005_sqlcliente_usuario.sql
+La interfaz web y el procedimiento de creación de otras cuentas se gestionan
+en sus entregas correspondientes. No se ha añadido renovación automática de JWT.

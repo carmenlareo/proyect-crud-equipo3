@@ -50,6 +50,10 @@ jobs:
       DB_USER: postgres
       DB_PASSWORD: ""
       CACHE_ENABLED: "False"
+      WS_ENABLED: "False"
+      RUN_FULL_POSTGRES_TESTS: "1"
+      RUN_HTTP_POSTGRES: "1"
+      RUN_REDIS_TESTS: "1"
       CACHE_TEST_REDIS_URL: redis://127.0.0.1:6379/0
 
     steps:
@@ -72,18 +76,13 @@ jobs:
           python -m pip install -r requirements.txt
           python -m pip check
 
-      - name: Run general test suite
-        env:
-          RUN_HTTP_POSTGRES: "0"
-          RUN_REDIS_TESTS: "0"
-        run: python -m pytest app/tests -q -rs
+      - name: Run complete test suite
+        run: python -m pytest app/tests -q -rs --junitxml=output/advanced-verification/junit.xml
 
-      - name: Run PostgreSQL integration tests
-        env:
-          RUN_HTTP_POSTGRES: "1"
-        run: python -m unittest discover -s app/tests -t . -p 'test_*postgres.py' -v
-
-      - name: Run Redis integration tests
-        env:
-          RUN_REDIS_TESTS: "1"
-        run: python -m unittest app.tests.test_cache_redis -v
+      - name: Preserve test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: advanced-test-results
+          path: output/advanced-verification/junit.xml
+          if-no-files-found: ignore

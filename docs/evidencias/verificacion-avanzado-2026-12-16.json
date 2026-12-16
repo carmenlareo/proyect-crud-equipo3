@@ -1,0 +1,29 @@
+{
+  "run_id": "2a4691856e6b",
+  "postgres_image": "postgres@sha256:f1ea2a1a4fb7b68d4836be1fdcb8a6466a89b072158bf9d97663600538c294c5",
+  "redis_image": "redis@sha256:7958cfbb9d152f87dadfbc89f1b0b15938f0b81ff8982feb327476f4911935c3",
+  "services_disposable": true,
+  "development_database_touched": false,
+  "exit_code": 0,
+  "started_utc": "2026-12-16T09:14:51.370203+00:00",
+  "python_version": "3.12.10",
+  "versions": {
+    "fastapi": "0.165.0",
+    "SQLAlchemy": "2.0.58",
+    "psycopg": "3.3.9",
+    "pytest": "9.2.0",
+    "redis": "8.2.0",
+    "websockets": "17.4"
+  },
+  "source_sha256": "8258477627a90e8a1596a81e5aee3371d849c0e5649f03229dfcfc43f6d0f78e",
+  "postgres_version": "18.6 (Debian 18.6-1.pgdg12+2)",
+  "results": {
+    "tests": 663,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "redis_version": "8.10.3",
+  "containers_removed": true,
+  "finished_utc": "2026-12-16T09:16:52.438160+00:00"
+}

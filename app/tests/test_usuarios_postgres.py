@@ -1,3 +1,4 @@
+"""User constraints share the full test schema; never recreate a second database."""
 import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import IntegrityError
@@ -6,14 +7,12 @@ from app.tests.conftest import TEST_DATABASE_URL
 
 
 @pytest.fixture(scope="session")
-def test_engine():
-    engine = create_engine(
-        TEST_DATABASE_URL,
-        pool_pre_ping=True,
-        hide_parameters=True,
-    )
-
+def test_engine(_setup_postgres_test_database):
+    # Depend explicitly on the one shared database lifecycle from conftest.
+    engine = create_engine(TEST_DATABASE_URL, pool_pre_ping=True, hide_parameters=True)
     try:
+        with engine.connect() as conn:
+            assert conn.scalar(text("SELECT current_database()")) == "zapateria_test"
         yield engine
     finally:
         engine.dispose()
@@ -22,6 +21,8 @@ def test_engine():
 @pytest.fixture
 def db_connection(test_engine):
     with test_engine.connect() as conn:
+        # The common autouse fixture resets business rows. Preserve schema,
+        # catalog revision and foreign-key relationships between test modules.
         yield conn
 
 

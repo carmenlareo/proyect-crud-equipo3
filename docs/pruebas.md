@@ -1,5 +1,18 @@
 #Cómo ejecutar las pruebas
 
+## Ejecución vigente: suite completa aislada (15/12/2026)
+
+Usar `python scripts/verify_advanced.py` con Python 3.12 y Docker Linux.
+El ejecutor prepara PostgreSQL y Redis exclusivos; no usa `zapateria_dev`.
+Resultado: **525 pruebas y 138 subpruebas superadas; cero casos omitidos**.
+La suite completa requiere la autorización técnica `RUN_FULL_POSTGRES_TESTS=1`,
+que el ejecutor establece solo para sus servicios temporales.
+La [guía avanzada](verificacion-avanzado.md) explica requisitos, evidencias y límites.
+
+Los resultados y comandos fechados que siguen se conservan como historial;
+para repetir la verificación completa se recomienda el ejecutor anterior.
+
+
 ## Preparación del entorno de pruebas
 
 Abrir una terminal desde la raíz del proyecto
@@ -857,3 +870,22 @@ No se modifican los contratos HTTP ni los endpoints de Swagger en esta tarea.
 - Commit de corrección: `bb7d1d6`.
 
 Ejecución automática del pull request verificada satisfactoriamente. Pendiente de comprobación definitiva tras la integración en `develop`.
+
+## Integración de la automatización con la verificación avanzada (#52)
+
+La tarea 24 del tablero corresponde a la issue #15, integrada mediante PR #91.
+Sus resultados anteriores se conservan como historial. Con #52, Actions ejecuta
+toda la suite en una única invocación de pytest: RUN_FULL_POSTGRES_TESTS,
+RUN_HTTP_POSTGRES y RUN_REDIS_TESTS activados, PostgreSQL y Redis exclusivos
+del job. Esto incluye los casos WebSocket y conserva un informe JUnit como artefacto.
+
+Para repetir localmente la suite completa, usar `python scripts/verify_advanced.py`.
+Los comandos históricos anteriores a #52 no activan la nueva protección y no
+son el procedimiento vigente. No activar manualmente la opción de suite completa
+sobre una base de pruebas compartida.
+
+Resolución del solapamiento con Valentina: se conserva su diagnóstico de ausencia
+de variantes y hide_parameters; se mantiene la lista explícita de tablas de negocio,
+la revisión técnica de caché, la dependencia del esquema compartido y la protección
+previa a la recreación de la base. El cierre WebSocket evita que la cancelación
+interrumpa la limpieza de tareas.
