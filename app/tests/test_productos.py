@@ -1,13 +1,41 @@
+from collections.abc import Generator
 from decimal import Decimal
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 
+from app.api.dependencies import get_current_user
+from app.main import app
+from app.modelos.usuario import Usuario
 from app.tests.conftest import TEST_DATABASE_URL
 
 
-def test_registrar_producto_valido(client):
-    respuesta = client.post(
+def _build_admin_user() -> Usuario:
+    return Usuario(
+        id=1,
+        email="admin.test@example.com",
+        nombre="Admin Test",
+        password_hash="hashed_password",
+        rol="admin",
+        activo=True,
+    )
+
+
+@pytest.fixture
+def admin_client(client: TestClient) -> Generator[TestClient, None, None]:
+    saved = app.dependency_overrides.copy()
+    admin_user = _build_admin_user()
+    app.dependency_overrides[get_current_user] = lambda: admin_user
+    try:
+        yield client
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(saved)
+
+
+def test_registrar_producto_valido(admin_client):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": "Zapatilla Sol",
@@ -27,8 +55,9 @@ def test_registrar_producto_valido(client):
     assert Decimal(str(producto["precio"])) == Decimal("49.90")
     assert producto["activo"] is True
 
-def test_registrar_producto_sin_campos_opcionales(client):
-    respuesta = client.post(
+
+def test_registrar_producto_sin_campos_opcionales(admin_client):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": "Zapato Terra",
@@ -52,8 +81,8 @@ def test_registrar_producto_sin_campos_opcionales(client):
     "precio",
     ["0", "-10.50", "49.999", "49,90", "abc", None],
 )
-def test_registrar_producto_precio_invalido(client, precio):
-    respuesta = client.post(
+def test_registrar_producto_precio_invalido(admin_client, precio):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": "Bota Luna",
@@ -63,12 +92,13 @@ def test_registrar_producto_precio_invalido(client, precio):
 
     assert respuesta.status_code == 422
 
+
 @pytest.mark.parametrize(
     "nombre",
     ["", "   ", None, "A" * 151],
 )
-def test_registrar_producto_nombre_invalido(client, nombre):
-    respuesta = client.post(
+def test_registrar_producto_nombre_invalido(admin_client, nombre):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": nombre,
@@ -78,6 +108,7 @@ def test_registrar_producto_nombre_invalido(client, nombre):
 
     assert respuesta.status_code == 422
 
+
 @pytest.mark.parametrize(
     "datos",
     [
@@ -86,13 +117,14 @@ def test_registrar_producto_nombre_invalido(client, nombre):
         {},
     ],
 )
-def test_registrar_producto_sin_campos_obligatorios(client, datos):
-    respuesta = client.post(
+def test_registrar_producto_sin_campos_obligatorios(admin_client, datos):
+    respuesta = admin_client.post(
         "/productos/",
         json=datos,
     )
 
     assert respuesta.status_code == 422
+
 
 @pytest.mark.parametrize(
     "nombre, precio",
@@ -102,8 +134,8 @@ def test_registrar_producto_sin_campos_obligatorios(client, datos):
         ("Bota Luna", "89.90"),
     ],
 )
-def test_registrar_modelos_catalogo(client, nombre, precio):
-    respuesta = client.post(
+def test_registrar_modelos_catalogo(admin_client, nombre, precio):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": nombre,
@@ -119,8 +151,9 @@ def test_registrar_modelos_catalogo(client, nombre, precio):
     assert Decimal(str(producto["precio"])) == Decimal(precio)
     assert producto["activo"] is True
 
-def test_registrar_producto_persistencia(client):
-    respuesta = client.post(
+
+def test_registrar_producto_persistencia(admin_client):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": "Bota Luna",
@@ -158,8 +191,9 @@ def test_registrar_producto_persistencia(client):
     finally:
         engine.dispose()
 
-def test_registrar_producto_normaliza_nombre(client):
-    respuesta = client.post(
+
+def test_registrar_producto_normaliza_nombre(admin_client):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": "  Zapatilla Sol  ",
@@ -170,8 +204,8 @@ def test_registrar_producto_normaliza_nombre(client):
     assert respuesta.json()["nombre"] == "Zapatilla Sol"
 
 
-def test_registrar_producto_marca_demasiado_larga(client):
-    respuesta = client.post(
+def test_registrar_producto_marca_demasiado_larga(admin_client):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": "Zapato Terra",
@@ -182,8 +216,8 @@ def test_registrar_producto_marca_demasiado_larga(client):
     assert respuesta.status_code == 422
 
 
-def test_registrar_producto_inactivo(client):
-    respuesta = client.post(
+def test_registrar_producto_inactivo(admin_client):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": "Bota Luna",

@@ -1,3 +1,5 @@
+from fastapi import HTTPException
+from app.modelos.usuario import Usuario
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -7,12 +9,20 @@ from app.modelos.cliente import Cliente
 from app.schemas.cliente import ClienteCreate, ClienteUpdate
 
 
-def crear_cliente(db: Session, datos: ClienteCreate) -> Cliente:
+def crear_cliente(
+    db: Session, datos: ClienteCreate, current_user: Usuario | None = None,
+) -> Cliente:
+    owner = None
+    if current_user is not None and current_user.rol != "admin":
+        if datos.email != current_user.email:
+            raise HTTPException(status_code=403, detail="Solo puedes crear una ficha con el correo de tu cuenta")
+        owner = current_user.id
     cliente = Cliente(
         nombre=datos.nombre,
         email=datos.email,
         telefono=datos.telefono,
         activo=datos.activo,
+        usuario_id=owner,
     )
     db.add(cliente)
     try:
@@ -44,6 +54,11 @@ def listar_clientes(
 
 def obtener_cliente(db: Session, cliente_id: int) -> Cliente | None:
     return db.get(Cliente, cliente_id)
+
+
+def obtener_cliente_por_usuario(db: Session, usuario_id: int) -> Cliente | None:
+    stmt = select(Cliente).where(Cliente.usuario_id == usuario_id)
+    return db.scalar(stmt)
 
 
 def actualizar_cliente(

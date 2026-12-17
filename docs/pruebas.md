@@ -1,5 +1,68 @@
+#Cómo ejecutar las pruebas
 
-# Pruebas (PostgreSQL aislado)
+## Ejecución vigente: suite completa aislada (15/12/2026)
+
+Usar `python scripts/verify_advanced.py` con Python 3.12 y Docker Linux.
+El ejecutor prepara PostgreSQL y Redis exclusivos; no usa `zapateria_dev`.
+Resultado: **525 pruebas y 138 subpruebas superadas; cero casos omitidos**.
+La suite completa requiere la autorización técnica `RUN_FULL_POSTGRES_TESTS=1`,
+que el ejecutor establece solo para sus servicios temporales.
+La [guía avanzada](verificacion-avanzado.md) explica requisitos, evidencias y límites.
+
+Los resultados y comandos fechados que siguen se conservan como historial;
+para repetir la verificación completa se recomienda el ejecutor anterior.
+
+
+## Preparación del entorno de pruebas
+
+Abrir una terminal desde la raíz del proyecto
+`proyect-crud-equipo3`.
+
+Crear el entorno virtual si todavía no existe:
+
+```bash
+python3 -m venv .venv
+```
+
+Activarlo en macOS o Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+En Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Instalar las dependencias:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Comprobar que PostgreSQL está iniciado y que las
+variables de conexión están configuradas en `.env`.
+
+Consultar la guía de configuración:
+
+[Conectar la API a PostgreSQL](../database/README.md#conectar-la-api-a-postgresql).
+
+No es necesario crear manualmente `zapateria_test`
+ni cargar los scripts SQL.
+
+Las fixtures de pytest crean la base de pruebas,
+comprueban su nombre y cargan automáticamente el esquema.
+
+La base `zapateria_test` se elimina y se vuelve a crear
+al comenzar la sesión de pruebas, y se elimina al finalizar.
+
+No almacenar información permanente en esta base ni
+ejecutar varias sesiones de pruebas simultáneamente
+contra la misma instancia de PostgreSQL.
+
+No modificar `DB_NAME` en `.env` para ejecutar los tests.
 
 ## Objetivo
 
@@ -639,3 +702,190 @@ la desactivación, la reactivación, la protección del
 nombre y la conservación del historial.
 
 No se realizaron peticiones de modificación desde Swagger.
+
+## Integración de usuarios, catálogo y exportación CSV (PR #87)
+
+La exportación CSV conserva los filtros, el BOM UTF-8 y los importes históricos.
+Ahora exige autenticación y aplica el mismo filtro de propietario que el listado:
+el administrador puede consultar todos los pedidos y el usuario solo los asociados
+a su ficha. El recuento de la paginación utiliza ese mismo filtro.
+
+Las pruebas nuevas del catálogo usan `admin_client`; el cliente sin autenticar
+se conserva para comprobar respuestas 401. Las pruebas PostgreSQL optativas cargan
+001, 004 y 005 dentro de un esquema temporal exclusivo, sin limpiar `public` ni
+borrar bases existentes. La comprobación específica del CSV utiliza JWT reales,
+usuarios ficticios y confirma que prevalece el rol almacenado en PostgreSQL.
+
+Pruebas unitarias de la integración:
+
+```bash
+python -m pytest --noconftest -p no:cacheprovider -q app/tests/test_logger.py app/tests/test_http_errors.py app/tests/test_variante_create.py app/tests/test_variante_lifecycle.py app/tests/test_stock.py app/tests/test_pedido_create.py app/tests/test_pedido_estado.py app/tests/test_pedidos_cancelar.py app/tests/test_pedidos_exportar_permisos.py
+```
+
+Comprobación PostgreSQL específica del CSV (requiere configuración local y
+`JWT_SECRET_KEY`; activar `RUN_HTTP_POSTGRES=1` en la terminal):
+
+```bash
+python -m unittest app.tests.test_pedidos_exportar_postgres -v
+```
+
+Resultados observados durante la integración: 132 pruebas unitarias y 11
+subpruebas; 64 pruebas de catálogo/pedidos con fixtures externas aisladas;
+90 ejecuciones PostgreSQL, incluidas comprobaciones base repetidas por herencia.
+No se ejecutó la suite general con las fixtures que borran `zapateria_test`.
+No se aplicaron migraciones a `zapateria_dev`.
+
+### Protección de fichas de cliente sin propietario
+
+La creación de pedidos ya no vincula automáticamente una ficha sin propietario
+al usuario que indique su ID. Un usuario normal necesita una vinculación previa;
+si la ficha no tiene propietario o pertenece a otra persona, recibe 403 antes
+de modificar el stock, los pedidos o la asociación. El administrador conserva
+la gestión de pedidos de esas fichas, sin asignárselas automáticamente.
+
+La vinculación de fichas antiguas requiere un procedimiento administrativo con
+comprobación de identidad; esta corrección no crea un endpoint de vinculación
+ni verifica la identidad por coincidencia del correo. El mensaje de /clientes/me
+ya no promete una asociación automática al realizar el primer pedido.
+Comprobación de la corrección de propiedad: 134 pruebas unitarias y 11
+subpruebas superadas, más 28 ejecuciones PostgreSQL de permisos, exportación y
+creación de pedidos (incluyen comprobaciones base heredadas). Los casos nuevos
+rechazan fichas sin propietario con y sin historial, comprueban que no cambian
+pedidos, detalles, stock ni asociación, y conservan la creación/cancelación del
+propietario y la gestión del administrador.
+
+La prueba unitaria específica se ejecuta con:
+
+```bash
+python -m pytest --noconftest -p no:cacheprovider -q app/tests/test_pedido_propiedad.py
+```
+
+Los casos PostgreSQL están en `test_pedidos_exportar_postgres.py`; usar el
+comando optativo anterior con `RUN_HTTP_POSTGRES=1`, nunca la suite general para
+estas comprobaciones aisladas. No se modificó `zapateria_dev`.
+
+## Entregas #49 y #50: permisos y catálogo cacheado
+
+Matriz de acceso, alta de ficha propia y comandos: [permisos.md](permisos.md).
+Instalación opcional, revisión transaccional, recuperación y medida de consultas:
+[cache.md](cache.md). Los comandos usan --noconftest o unittest para evitar las
+fixtures que recrean la base de pruebas.
+
+Validación conjunta: 225 pruebas unitarias/regresión y 11 subpruebas, 97
+ejecuciones PostgreSQL con doble de Redis y 20 con Redis real (incluyen checks
+base heredados). La medida distingue SELECT del catálogo de SELECT técnicos:
+2 lecturas idénticas pasan de 2 a 1 SELECT del catálogo, pero los SELECT totales
+pasan de 2 a 3 por la comprobación de revisión. No se afirma una mejora de latencia.
+No se ejecutó la suite general destructiva ni se modificó zapateria_dev.
+
+## Automatizar y verificar la suite (tarea 24, issue #24)
+
+**Fecha de verificación:** 15/12/2026.
+
+### Automatización mediante GitHub Actions
+
+Se incorpora el workflow `.github/workflows/tests.yml`, que ejecuta automáticamente las pruebas en pull requests hacia `develop`, pushes a `develop` y ejecuciones manuales.
+
+El entorno utiliza:
+
+- Ubuntu y Python 3.12.
+- PostgreSQL 18 mediante un contenedor exclusivo de pruebas.
+- Redis 8 mediante un contenedor independiente.
+- Las mismas dependencias de `requirements.txt` utilizadas localmente.
+- Una clave JWT temporal generada durante la ejecución y enmascarada en los logs.
+- La base de datos `zapateria_test`, sin utilizar `zapateria_dev`.
+
+### Correcciones de infraestructura
+
+Durante la primera ejecución automática se detectaron dos problemas:
+
+1. La limpieza entre pruebas eliminaba el registro de `cache_catalogo_revision`, necesario para los triggers de invalidación del catálogo.
+2. Las fixtures de `test_usuarios_postgres.py` recreaban la base de pruebas cargando únicamente la tabla de usuarios, interfiriendo con el resto de la suite.
+
+Se corrigió la limpieza para conservar la tabla de revisión del catálogo y se centralizó la preparación de la base de datos en `app/tests/conftest.py`.
+
+Se añadió una comprobación de existencia de la tabla `variantes` para detectar problemas de inicialización del esquema.
+
+Las pruebas originales y las reglas de negocio se mantienen.
+
+### Comandos de ejecución local
+
+Ejecutar desde la raíz del repositorio, con el entorno virtual activado y PostgreSQL y Redis disponibles.
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+Suite general:
+
+```bash
+CACHE_ENABLED=False RUN_HTTP_POSTGRES=0 RUN_REDIS_TESTS=0 python -m pytest app/tests -q -rs
+```
+
+Integración PostgreSQL:
+
+```bash
+CACHE_ENABLED=False RUN_HTTP_POSTGRES=1 python -m unittest discover -s app/tests -t . -p 'test_*postgres.py' -v
+```
+
+Integración Redis:
+
+```bash
+RUN_REDIS_TESTS=1 CACHE_TEST_REDIS_URL=redis://127.0.0.1:6379/0 python -m unittest app.tests.test_cache_redis -v
+```
+
+Ejecutar las suites secuencialmente, sin compartir la base de pruebas con otras ejecuciones simultáneas.
+
+### Resultados verificados
+
+| Suite | Pruebas superadas en CI | Tiempo local | Tiempo en CI |
+|---|---:|---:|---:|
+| General | 338 | 9,58 s | 16,02 s |
+| PostgreSQL | 126 | 9,323 s | 14,746 s |
+| Redis | 6 | 1,489 s | 1,024 s |
+
+Resultado de GitHub Actions:
+
+- 470 pruebas superadas.
+- 11 subpruebas superadas en pytest.
+- 0 fallos.
+- Duración total del workflow: 1 minuto y 18 segundos.
+
+Las 132 pruebas omitidas en la ejecución general corresponden a las integraciones ejecutadas posteriormente.
+
+### Seguridad y observaciones
+
+La clave JWT temporal aparece enmascarada como `***` en los logs comprobados. Los servicios de integración son temporales y exclusivos del entorno de CI.
+
+Se observa una advertencia de obsolescencia relacionada con `httpx` y `TestClient`, que no impide completar la suite.
+
+No se modifican los contratos HTTP ni los endpoints de Swagger en esta tarea.
+
+### Referencias
+
+- Issue: #24.
+- Pull request: #91.
+- Workflow: `.github/workflows/tests.yml`.
+- Commit de corrección: `bb7d1d6`.
+
+Ejecución automática del pull request verificada satisfactoriamente. Pendiente de comprobación definitiva tras la integración en `develop`.
+
+## Integración de la automatización con la verificación avanzada (#52)
+
+La tarea 24 del tablero corresponde a la issue #15, integrada mediante PR #91.
+Sus resultados anteriores se conservan como historial. Con #52, Actions ejecuta
+toda la suite en una única invocación de pytest: RUN_FULL_POSTGRES_TESTS,
+RUN_HTTP_POSTGRES y RUN_REDIS_TESTS activados, PostgreSQL y Redis exclusivos
+del job. Esto incluye los casos WebSocket y conserva un informe JUnit como artefacto.
+
+Para repetir localmente la suite completa, usar `python scripts/verify_advanced.py`.
+Los comandos históricos anteriores a #52 no activan la nueva protección y no
+son el procedimiento vigente. No activar manualmente la opción de suite completa
+sobre una base de pruebas compartida.
+
+Resolución del solapamiento con Valentina: se conserva su diagnóstico de ausencia
+de variantes y hide_parameters; se mantiene la lista explícita de tablas de negocio,
+la revisión técnica de caché, la dependencia del esquema compartido y la protección
+previa a la recreación de la base. El cierre WebSocket evita que la cancelación
+interrumpa la limpieza de tareas.

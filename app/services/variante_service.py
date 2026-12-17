@@ -1,3 +1,4 @@
+from app.services.events import EventNotice, publish_committed
 from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.orm import Session
@@ -36,6 +37,7 @@ def crear_variante(db: Session, datos: VarianteCreate) -> Variante:
         raise
 
     db.refresh(variante)
+    publish_committed(db, [EventNotice(type='stock.changed', id=variante.id)])
     return variante
 
 
@@ -129,6 +131,7 @@ def cambiar_stock(db: Session, variante_id: int, cantidad: int) -> VarianteOut:
         # Captura el resultado de ESTA operación antes de liberar el bloqueo.
         resultado = VarianteOut.model_validate(variante)
         db.commit()
+        publish_committed(db, [EventNotice(type='stock.changed', id=resultado.id)])
         return resultado
     except Exception:
         db.rollback()

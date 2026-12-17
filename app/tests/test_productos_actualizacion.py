@@ -3,8 +3,8 @@ from decimal import Decimal
 import pytest
 
 
-def crear_modelo(client):
-    respuesta = client.post(
+def crear_modelo(admin_client):
+    respuesta = admin_client.post(
         "/productos/",
         json={
             "nombre": "Zapatilla Sol",
@@ -17,10 +17,10 @@ def crear_modelo(client):
     return respuesta.json()
 
 
-def test_actualizar_precio(client):
-    producto = crear_modelo(client)
+def test_actualizar_precio(admin_client):
+    producto = crear_modelo(admin_client)
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         f"/productos/{producto['id']}",
         json={"precio": "59.90"},
     )
@@ -34,15 +34,15 @@ def test_actualizar_precio(client):
     assert actualizado["descripcion"] == producto["descripcion"]
     assert actualizado["activo"] is True
 
-    consulta = client.get(f"/productos/{producto['id']}")
+    consulta = admin_client.get(f"/productos/{producto['id']}")
     assert consulta.status_code == 200
     assert consulta.json() == actualizado
 
 
-def test_actualizar_marca_y_descripcion(client):
-    producto = crear_modelo(client)
+def test_actualizar_marca_y_descripcion(admin_client):
+    producto = crear_modelo(admin_client)
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         f"/productos/{producto['id']}",
         json={
             "marca": "Nueva marca",
@@ -59,10 +59,10 @@ def test_actualizar_marca_y_descripcion(client):
     assert actualizado["precio"] == producto["precio"]
 
 
-def test_limpiar_campos_opcionales(client):
-    producto = crear_modelo(client)
+def test_limpiar_campos_opcionales(admin_client):
+    producto = crear_modelo(admin_client)
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         f"/productos/{producto['id']}",
         json={"marca": None, "descripcion": None},
     )
@@ -72,8 +72,8 @@ def test_limpiar_campos_opcionales(client):
     assert respuesta.json()["descripcion"] is None
 
 
-def test_actualizar_producto_inexistente(client):
-    respuesta = client.patch(
+def test_actualizar_producto_inexistente(admin_client):
+    respuesta = admin_client.patch(
         "/productos/999999",
         json={"precio": "59.90"},
     )
@@ -81,10 +81,10 @@ def test_actualizar_producto_inexistente(client):
     assert respuesta.status_code == 404
 
 
-def test_actualizacion_vacia(client):
-    producto = crear_modelo(client)
+def test_actualizacion_vacia(admin_client):
+    producto = crear_modelo(admin_client)
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         f"/productos/{producto['id']}",
         json={},
     )
@@ -111,25 +111,25 @@ def test_actualizacion_vacia(client):
     ],
 )
 
-def test_actualizacion_invalida(client, cambios):
-    producto = crear_modelo(client)
+def test_actualizacion_invalida(admin_client, cambios):
+    producto = crear_modelo(admin_client)
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         f"/productos/{producto['id']}",
         json=cambios,
     )
 
     assert respuesta.status_code == 422
 
-    consulta = client.get(f"/productos/{producto['id']}")
+    consulta = admin_client.get(f"/productos/{producto['id']}")
     assert consulta.status_code == 200
     assert consulta.json() == producto
 
 
-def test_cambiar_nombre_no_permitido(client):
-    producto = crear_modelo(client)
+def test_cambiar_nombre_no_permitido(admin_client):
+    producto = crear_modelo(admin_client)
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         f"/productos/{producto['id']}",
         json={
             "nombre": "Zapato Terra",
@@ -139,15 +139,15 @@ def test_cambiar_nombre_no_permitido(client):
 
     assert respuesta.status_code == 409
 
-    consulta = client.get(f"/productos/{producto['id']}")
+    consulta = admin_client.get(f"/productos/{producto['id']}")
     assert consulta.status_code == 200
     assert consulta.json() == producto
 
 
-def test_enviar_mismo_nombre_permitido(client):
-    producto = crear_modelo(client)
+def test_enviar_mismo_nombre_permitido(admin_client):
+    producto = crear_modelo(admin_client)
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         f"/productos/{producto['id']}",
         json={"nombre": "Zapatilla Sol"},
     )
@@ -155,11 +155,11 @@ def test_enviar_mismo_nombre_permitido(client):
     assert respuesta.status_code == 200
     assert respuesta.json() == producto
 
-def test_desactivar_y_reactivar_modelo(client):
-    producto = crear_modelo(client)
+def test_desactivar_y_reactivar_modelo(admin_client):
+    producto = crear_modelo(admin_client)
     producto_id = producto["id"]
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         f"/productos/{producto_id}",
         json={"activo": False},
     )
@@ -168,20 +168,20 @@ def test_desactivar_y_reactivar_modelo(client):
     assert respuesta.json()["activo"] is False
     assert respuesta.json()["id"] == producto_id
 
-    consulta = client.get(f"/productos/{producto_id}")
+    consulta = admin_client.get(f"/productos/{producto_id}")
     assert consulta.status_code == 200
     assert consulta.json()["activo"] is False
 
-    listado = client.get("/productos/")
+    listado = admin_client.get("/productos/")
     assert listado.status_code == 200
     assert len(listado.json()) == 1
     assert listado.json()[0]["activo"] is False
 
-    activos = client.get("/productos/?solo_activos=true")
+    activos = admin_client.get("/productos/?solo_activos=true")
     assert activos.status_code == 200
     assert activos.json() == []
 
-    reactivacion = client.patch(
+    reactivacion = admin_client.patch(
         f"/productos/{producto_id}",
         json={"activo": True},
     )
@@ -189,26 +189,26 @@ def test_desactivar_y_reactivar_modelo(client):
     assert reactivacion.status_code == 200
     assert reactivacion.json() == producto
 
-    activos = client.get("/productos/?solo_activos=true")
+    activos = admin_client.get("/productos/?solo_activos=true")
     assert activos.status_code == 200
     assert activos.json() == [producto]
 
 
 @pytest.mark.parametrize("estado", [True, False])
-def test_repetir_estado_del_modelo(client, estado):
-    producto = crear_modelo(client)
+def test_repetir_estado_del_modelo(admin_client, estado):
+    producto = crear_modelo(admin_client)
     ruta = f"/productos/{producto['id']}"
 
-    primera = client.patch(ruta, json={"activo": estado})
-    segunda = client.patch(ruta, json={"activo": estado})
+    primera = admin_client.patch(ruta, json={"activo": estado})
+    segunda = admin_client.patch(ruta, json={"activo": estado})
 
     assert primera.status_code == 200
     assert segunda.status_code == 200
     assert primera.json() == segunda.json()
     assert segunda.json()["activo"] is estado
 
-def crear_variante(client, producto_id):
-    respuesta = client.post(
+def crear_variante(admin_client, producto_id):
+    respuesta = admin_client.post(
         "/variantes/",
         json={
             "producto_id": producto_id,
@@ -222,58 +222,58 @@ def crear_variante(client, producto_id):
     return respuesta.json()
 
 
-def test_desactivar_modelo_conserva_variante(client):
-    producto = crear_modelo(client)
-    variante = crear_variante(client, producto["id"])
+def test_desactivar_modelo_conserva_variante(admin_client):
+    producto = crear_modelo(admin_client)
+    variante = crear_variante(admin_client, producto["id"])
 
     ruta_producto = f"/productos/{producto['id']}"
     ruta_variante = f"/variantes/{variante['id']}"
 
     assert variante["sku"] == "SOL-38-NEG"
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         ruta_producto,
         json={"activo": False},
     )
     assert respuesta.status_code == 200
 
-    consulta = client.get(ruta_variante)
+    consulta = admin_client.get(ruta_variante)
     assert consulta.status_code == 200
     assert consulta.json() == variante
 
-    disponibles = client.get(
+    disponibles = admin_client.get(
         "/variantes/?disponible=true"
     )
     assert disponibles.status_code == 200
     assert disponibles.json() == []
 
-    no_disponibles = client.get(
+    no_disponibles = admin_client.get(
         "/variantes/?disponible=false"
     )
     assert no_disponibles.status_code == 200
     assert no_disponibles.json() == [variante]
 
-    respuesta = client.patch(
+    respuesta = admin_client.patch(
         ruta_producto,
         json={"activo": True},
     )
     assert respuesta.status_code == 200
 
-    consulta = client.get(ruta_variante)
+    consulta = admin_client.get(ruta_variante)
     assert consulta.status_code == 200
     assert consulta.json() == variante
 
-    disponibles = client.get(
+    disponibles = admin_client.get(
         "/variantes/?disponible=true"
     )
     assert disponibles.status_code == 200
     assert disponibles.json() == [variante]
 
-def test_modelo_conserva_historial_de_pedidos(client):
-    producto = crear_modelo(client)
-    variante = crear_variante(client, producto["id"])
+def test_modelo_conserva_historial_de_pedidos(admin_client):
+    producto = crear_modelo(admin_client)
+    variante = crear_variante(admin_client, producto["id"])
 
-    cliente = client.post(
+    cliente = admin_client.post(
         "/clientes/",
         json={
             "nombre": "Ana López",
@@ -292,7 +292,7 @@ def test_modelo_conserva_historial_de_pedidos(client):
         ],
     }
 
-    respuesta = client.post(
+    respuesta = admin_client.post(
         "/pedidos/",
         json=datos_pedido,
     )
@@ -305,37 +305,37 @@ def test_modelo_conserva_historial_de_pedidos(client):
     ruta_pedido = f"/pedidos/{pedido['id']}"
     ruta_variante = f"/variantes/{variante['id']}"
 
-    stock_anterior = client.get(ruta_variante)
+    stock_anterior = admin_client.get(ruta_variante)
     assert stock_anterior.status_code == 200
     assert stock_anterior.json()["stock"] == 8
 
-    actualizacion = client.patch(
+    actualizacion = admin_client.patch(
         ruta_producto,
         json={"precio": "59.90", "activo": False},
     )
     assert actualizacion.status_code == 200
 
-    historial = client.get(ruta_pedido)
+    historial = admin_client.get(ruta_pedido)
     assert historial.status_code == 200
     assert historial.json() == pedido
 
-    nuevo_pedido = client.post(
+    nuevo_pedido = admin_client.post(
         "/pedidos/",
         json=datos_pedido,
     )
     assert nuevo_pedido.status_code == 409
 
-    stock = client.get(ruta_variante)
+    stock = admin_client.get(ruta_variante)
     assert stock.status_code == 200
     assert stock.json()["stock"] == 8
 
-    reactivacion = client.patch(
+    reactivacion = admin_client.patch(
         ruta_producto,
         json={"activo": True},
     )
     assert reactivacion.status_code == 200
 
-    nuevo_pedido = client.post(
+    nuevo_pedido = admin_client.post(
         "/pedidos/",
         json=datos_pedido,
     )
@@ -349,10 +349,10 @@ def test_modelo_conserva_historial_de_pedidos(client):
 
     assert Decimal(nuevo["total"]) == Decimal("119.80")
 
-    historial = client.get(ruta_pedido)
+    historial = admin_client.get(ruta_pedido)
     assert historial.status_code == 200
     assert historial.json() == pedido
 
-    stock = client.get(ruta_variante)
+    stock = admin_client.get(ruta_variante)
     assert stock.status_code == 200
     assert stock.json()["stock"] == 6
